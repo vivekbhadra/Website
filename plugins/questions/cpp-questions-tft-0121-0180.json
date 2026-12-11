@@ -1,0 +1,962 @@
+[
+  {
+    "id": "tft-0121",
+    "category": "Linux systems",
+    "difficulty": "Intermediate",
+    "standard": "POSIX",
+    "prompt": "The peer sends one 512-byte message over a TCP socket. What can this read() return?",
+    "code": "char buf[512];\nssize_t n = read(sock, buf, sizeof buf);\nparse_message(buf, sizeof buf);",
+    "options": [
+      "Any count from 1 to 512 (0 if the peer closed, -1 on error)",
+      "Exactly 512, because TCP delivers each send() as one unit",
+      "Either 512 or -1, because TCP never splits a write this small",
+      "Exactly 512, because a blocking read() waits until the buffer is full"
+    ],
+    "key": "A",
+    "solution": "TCP delivers a stream of bytes, not messages. A single read() returns whatever data has arrived so far, up to the requested size, so a 512-byte message can arrive in several parts, and the code above may parse uninitialized bytes. Loop until the whole message has been received, handling 0 (connection closed) and -1 (error, including EINTR), and define message boundaries in the protocol, for example with a length prefix."
+  },
+  {
+    "id": "tft-0122",
+    "category": "Error handling",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "TimeoutError derives from std::runtime_error. send_request() throws a TimeoutError. Which handler runs?",
+    "code": "try {\n    send_request();\n} catch (const std::exception& e) {\n    report_failure(e);\n} catch (const TimeoutError& e) {\n    schedule_retry();\n}",
+    "options": [
+      "report_failure(e), and the TimeoutError handler can never run",
+      "schedule_retry(), because it is the closest match",
+      "Both handlers, in order",
+      "Neither: the code does not compile, because the second handler is unreachable"
+    ],
+    "key": "A",
+    "solution": "Handlers are tried in order, and the first one that matches is used, not the best match. TimeoutError is a std::exception, so the first handler catches it and the request is never retried. GCC warns that the exception will be caught by the earlier handler. Order handlers from the most derived type to the most general."
+  },
+  {
+    "id": "tft-0123",
+    "category": "Containers",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "read_samples() can fill fewer than 8 entries. What do the entries it did not fill contain when they are summed?",
+    "code": "double average_reading() {\n    std::array<double, 8> samples;\n    std::size_t n = read_samples(samples.data(), samples.size());\n    return std::accumulate(samples.begin(), samples.end(), 0.0) / samples.size();\n}",
+    "options": [
+      "Indeterminate values, so reading them is undefined behavior (erroneous behavior since C++26)",
+      "0.0, because std::array value-initializes its elements like std::vector",
+      "NaN, because the floating-point unit marks uninitialized doubles as NaN",
+      "The values left over from the previous call to average_reading()"
+    ],
+    "key": "A",
+    "solution": "std::array is an aggregate, so a local std::array<double, 8> without an initializer leaves its elements uninitialized, exactly like a plain double[8]. Summing all eight reads the unfilled ones, which is undefined behavior (erroneous behavior since C++26) and in practice adds whatever was on the stack. Write std::array<double, 8> samples{}; to zero them and, more importantly, average only the n entries that were actually read."
+  },
+  {
+    "id": "tft-0124",
+    "category": "Performance",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "Writing a report of 10 million records to a file is far slower than expected. What is the likely cause in this loop?",
+    "code": "std::ofstream out(\"report.txt\");\nfor (const Record& record : records) {\n    out << format(record) << std::endl;\n}",
+    "options": [
+      "std::endl writes \\r\\n, doubling the bytes written",
+      "std::endl flushes the stream after every line",
+      "The range-based for loop copies every Record",
+      "std::ofstream is unbuffered unless a buffer is set explicitly"
+    ],
+    "key": "B",
+    "solution": "std::endl writes a newline and then flushes the stream, so every line becomes a separate write() system call. Writing '\\n' instead lets the stream fill its buffer and write large blocks. Flush explicitly only where it matters, for example before a step that may crash or when another process must see the output promptly."
+  },
+  {
+    "id": "tft-0125",
+    "category": "Concurrency",
+    "difficulty": "Intermediate",
+    "standard": "C++17+",
+    "prompt": "A configuration store is read by many threads and updated rarely. Which statement about this locking scheme is correct?",
+    "code": "mutable std::shared_mutex mutex_;\nSettings settings_;\n\nSettings get() const {\n    std::shared_lock lock(mutex_);\n    return settings_;\n}\n\nvoid set(Settings s) {\n    std::unique_lock lock(mutex_);\n    settings_ = std::move(s);\n}",
+    "options": [
+      "Many get() calls can run concurrently; set() waits for exclusive access",
+      "get() calls are serialized, because shared_lock locks exclusively",
+      "set() can proceed while get() calls hold the shared lock",
+      "Mixing shared_lock and unique_lock on one mutex is undefined behavior"
+    ],
+    "key": "A",
+    "solution": "std::shared_mutex (C++17) has a shared mode and an exclusive mode. std::shared_lock calls lock_shared(), which any number of threads can hold at once, while std::unique_lock calls lock(), which waits until no thread holds the mutex in either mode and then excludes everyone else. The mutex is mutable so that the const member function get() can lock it. This suits read-mostly data, but for short critical sections measure before choosing it, because a plain std::mutex is often faster."
+  },
+  {
+    "id": "tft-0126",
+    "category": "Embedded C++",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "A driver maps this struct onto a hardware control register. Which aspect does the C++ standard leave implementation-defined?",
+    "code": "struct ControlReg {\n    unsigned enable : 1;\n    unsigned mode   : 3;\n    unsigned speed  : 4;\n};",
+    "options": [
+      "How the bit-fields are laid out in storage, including bit order",
+      "Whether mode can store every value from 0 to 7",
+      "Whether the 1-bit field enable can hold the value 1",
+      "Whether ControlReg can be copied by ordinary assignment"
+    ],
+    "key": "A",
+    "solution": "Each bit-field's width is fixed, so mode always holds 0 to 7 and enable holds 0 or 1. How bit-fields are allocated within a class object is implementation-defined, including bit order and padding, and it differs between ABIs and with endianness. A layout that works with one compiler can silently mismatch the hardware with another. For registers and wire formats, use a fixed-width integer such as std::uint32_t with named masks and shifts, or verify the layout for each target compiler."
+  },
+  {
+    "id": "tft-0127",
+    "category": "Type safety",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "This loop is meant to process a queue's entries from last to first. What happens?",
+    "code": "std::vector<Task> tasks = pending_tasks();   // 3 tasks\nfor (std::size_t i = tasks.size() - 1; i >= 0; --i) {\n    run(tasks[i]);\n}",
+    "options": [
+      "It runs tasks 2, 1 and 0, then i >= 0 fails and the loop ends",
+      "i wraps around to SIZE_MAX after 0, and tasks[i] goes out of bounds",
+      "It runs tasks 2, 1 and 0, then runs task 0 again before stopping",
+      "It does not compile, because an unsigned value cannot be compared with 0"
+    ],
+    "key": "B",
+    "solution": "std::size_t is unsigned, so i >= 0 is always true. After the call for index 0, --i wraps i around to SIZE_MAX, and tasks[i] reads far out of bounds, which is undefined behavior. With an empty vector, tasks.size() - 1 is already SIZE_MAX. GCC warns that the comparison is always true with -Wtype-limits, which -Wextra enables. Write for (std::size_t i = tasks.size(); i-- > 0;) or iterate with tasks.rbegin() and tasks.rend()."
+  },
+  {
+    "id": "tft-0128",
+    "category": "Lambdas",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "The Sensor is destroyed while a read is still pending, and the bus invokes the callback afterwards. What does the callback access?",
+    "code": "class Sensor {\n    int id_ = 7;\npublic:\n    void request_reading(Bus& bus) {\n        bus.async_read([=](int value) {\n            record(id_, value);\n        });\n    }\n};",
+    "options": [
+      "A copy of id_ that was made when the lambda was created",
+      "id_ through the captured this pointer, which now dangles, so the behavior is undefined",
+      "A copy of the whole Sensor object",
+      "Nothing: the code does not compile, because id_ is a member rather than a local variable"
+    ],
+    "key": "B",
+    "solution": "Inside a member function, id_ means this->id_, and [=] captures the this pointer rather than a copy of the member. Once the Sensor is destroyed, the callback reads through a dangling pointer. C++20 deprecates capturing this implicitly through [=]. Capture exactly what the callback needs, such as [id = id_] (C++14), or keep the object alive by capturing a std::shared_ptr obtained from shared_from_this()."
+  },
+  {
+    "id": "tft-0129",
+    "category": "Polymorphism",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "A pure virtual destructor is used to make an interface class abstract. What happens when this program is built?",
+    "code": "struct Codec {\n    virtual ~Codec() = 0;\n    virtual void encode() {}\n};\n\nstruct GzipCodec : Codec {};\n\nint main() {\n    GzipCodec codec;\n}",
+    "options": [
+      "Linking fails, because Codec::~Codec() is declared but never defined",
+      "It builds and runs, because pure virtual functions need no definition",
+      "It does not compile, because a destructor cannot be pure virtual",
+      "It does not compile, because GzipCodec is still abstract"
+    ],
+    "key": "A",
+    "solution": "Declaring the destructor pure virtual does make Codec abstract, but every derived destructor still calls the base destructor, so it needs a definition. Without one, the linker reports an undefined reference to Codec::~Codec(). Add Codec::~Codec() {} in a source file, or inline in the header. GzipCodec is not abstract, because its implicitly declared destructor overrides the pure virtual one."
+  },
+  {
+    "id": "tft-0130",
+    "category": "Linux systems",
+    "difficulty": "Advanced",
+    "standard": "POSIX",
+    "prompt": "A service saves its settings file. After a power failure, the file must contain either the complete old settings or the complete new settings. Which sequence achieves this on Linux?",
+    "code": "",
+    "options": [
+      "Open settings with O_TRUNC, write the new contents, then close() it",
+      "Write the new contents to settings.tmp and rename() it over settings; rename() also makes the data durable",
+      "Write the new contents directly into settings, then call fsync() on it",
+      "Write the new contents to settings.tmp, fsync() it, rename() it over settings, then fsync() the directory"
+    ],
+    "key": "D",
+    "solution": "Rewriting the file in place leaves a window in which it is empty or half-written. rename() replaces the directory entry atomically, so readers see either the old file or the new one. Without an fsync() first, though, the new file's data may not have reached the disk when the rename does, and a crash can leave an empty or truncated file under the final name. fsync() on the temporary file makes its contents durable before the rename, and fsync() on the containing directory afterwards makes the rename itself durable."
+  },
+  {
+    "id": "tft-0131",
+    "category": "RAII",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What happens when a and b go out of scope?",
+    "code": "Widget* raw = new Widget;\nstd::shared_ptr<Widget> a(raw);\nstd::shared_ptr<Widget> b(raw);",
+    "options": [
+      "The Widget is deleted twice, which is undefined behavior",
+      "The Widget is deleted once, when the shared use count reaches 0",
+      "The second constructor throws, because raw already has an owner",
+      "It does not compile: a raw pointer may initialize only one shared_ptr"
+    ],
+    "key": "A",
+    "solution": "Every shared_ptr constructed from a raw pointer creates its own control block, so a and b each believe they are the only owner, and both delete the Widget. Create additional owners by copying an existing shared_ptr (auto b = a;), and prefer std::make_shared so that no raw pointer exists at all. Inside a member function, use enable_shared_from_this instead of constructing std::shared_ptr<Widget>(this)."
+  },
+  {
+    "id": "tft-0132",
+    "category": "Linux systems",
+    "difficulty": "Advanced",
+    "standard": "POSIX",
+    "prompt": "A process opens a log file with open() without O_APPEND and then calls fork(). The child writes \"child\\n\" and exits; the parent waits for it and then writes \"parent\\n\". What does the file contain?",
+    "code": "",
+    "options": [
+      "Only parent, because each process has its own offset and overwrites",
+      "child, then parent, because the descriptors share one file offset",
+      "Only child, because fork() closes the parent's descriptor",
+      "The order is unspecified, because the processes run concurrently"
+    ],
+    "key": "B",
+    "solution": "fork() duplicates the file descriptors, but each copy refers to the same open file description, and that description holds the file offset. The child's write advances the shared offset, so the parent's write lands after it. Opening the file separately in each process would create separate open file descriptions with independent offsets, and the writes would then overwrite each other. For several processes appending to one log, O_APPEND makes each write go to the current end of the file."
+  },
+  {
+    "id": "tft-0133",
+    "category": "Lambdas",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "on_timeout stores the callback and the event loop calls it 5 seconds later. What is wrong with schedule_retry?",
+    "code": "void schedule_retry(EventLoop& loop) {\n    int attempts = 0;\n    loop.on_timeout(std::chrono::seconds(5), [&attempts] {\n        ++attempts;\n        log_retry(attempts);\n    });\n}",
+    "options": [
+      "Nothing: capturing by reference extends attempts' lifetime to the callback's",
+      "attempts is destroyed before the callback runs, so the reference dangles",
+      "It does not compile, because a lambda with captures cannot be stored",
+      "Nothing harmful: attempts is simply always 0 when it is logged"
+    ],
+    "key": "B",
+    "solution": "Capturing by reference stores only a reference to the local variable. attempts is destroyed when schedule_retry returns, long before the timer fires, so the callback reads and writes an object that no longer exists. A callback that outlives the current scope must own its state: capture by value with [attempts]() mutable, or share the state through a std::shared_ptr if several callbacks need it."
+  },
+  {
+    "id": "tft-0134",
+    "category": "Algorithms",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "An invoice total is computed from its line amounts. What is total?",
+    "code": "std::vector<double> amounts{19.99, 5.50, 0.75};\nauto total = std::accumulate(amounts.begin(), amounts.end(), 0);",
+    "options": [
+      "26.24, as a double",
+      "24, as an int",
+      "26, as an int",
+      "25, as an int"
+    ],
+    "key": "B",
+    "solution": "std::accumulate keeps its running total in the type of the initial value. 0 is an int, so every step is converted back to int: 0 + 19.99 gives 19, 19 + 5.50 gives 24, and 24 + 0.75 gives 24. Pass 0.0 to accumulate in double. For money, keeping integer cents, for example in a std::int64_t, avoids floating-point rounding altogether."
+  },
+  {
+    "id": "tft-0135",
+    "category": "Concurrency",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "Each worker thread writes only to its own element of done. Is this free of data races?",
+    "code": "std::vector<bool> done(num_tasks, false);\n\n// worker thread i, for its own index only:\nrun_task(i);\ndone[i] = true;",
+    "options": [
+      "No: the elements share underlying words, so these writes can race",
+      "Yes: writes to different elements of a standard container never race",
+      "Yes: each assignment to a single bool element is atomic",
+      "No, but only on platforms where bool occupies more than one byte"
+    ],
+    "key": "A",
+    "solution": "The standard library guarantees that different elements of a container can be modified concurrently, with one explicit exception: std::vector<bool>. Its elements are bits packed into shared words, so writing done[i] reads and rewrites a whole word, and another thread's update to a neighbouring bit can be lost. Use std::vector<char> or std::vector<std::uint8_t>, or a std::vector<std::atomic<bool>> created with its final size, since atomics cannot be moved when a vector reallocates."
+  },
+  {
+    "id": "tft-0136",
+    "category": "Move semantics",
+    "difficulty": "Advanced",
+    "standard": "C++17+",
+    "prompt": "A cache insert should take the new entry only if the key is absent. Key 1 is already present. What does s hold after the call?",
+    "code": "std::map<int, std::string> cache{{1, \"cached\"}};\nstd::string s = expensive_lookup(1);   // returns \"fresh\"\ncache.try_emplace(1, std::move(s));",
+    "options": [
+      "\"fresh\", because try_emplace leaves its arguments untouched",
+      "An empty string, because it was moved from",
+      "A valid but unspecified value, because it went through std::move",
+      "\"cached\", because the two strings are swapped"
+    ],
+    "key": "A",
+    "solution": "try_emplace (C++17) looks up the key first, and if it is already present it does nothing and leaves its arguments untouched, so s still holds \"fresh\" and can be used elsewhere. emplace and insert may construct the element, and so move from s, before discovering that the key exists. std::move(s) is only a cast; nothing is moved until a constructor actually takes s."
+  },
+  {
+    "id": "tft-0137",
+    "category": "Algorithms",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "A job scheduler sorts jobs by priority, and many jobs share the same priority. It occasionally crashes inside std::sort. What is the cause?",
+    "code": "std::sort(jobs.begin(), jobs.end(), [](const Job& a, const Job& b) {\n    return a.priority <= b.priority;\n});",
+    "options": [
+      "std::sort cannot crash with a valid lambda, so the bug is elsewhere",
+      "a <= b is not a strict weak ordering, so the behavior is undefined",
+      "The comparator sorts in descending order, which std::sort does not allow",
+      "std::sort requires comparator parameters taken by value, not by const&"
+    ],
+    "key": "B",
+    "solution": "std::sort requires a strict weak ordering, in which comp(a, a) is false. a.priority <= b.priority returns true for equal priorities, which breaks that requirement, and the behavior is undefined. Real implementations rely on the requirement to skip bounds checks, so with many equal elements they can read past the end of the range and crash. Use a.priority < b.priority, and std::stable_sort if jobs with equal priority must keep their original order. libstdc++'s debug mode (-D_GLIBCXX_DEBUG) detects this kind of comparator."
+  },
+  {
+    "id": "tft-0138",
+    "category": "Containers",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "A connection pool owns its connections. Which of the two lines compiles?",
+    "code": "std::vector<std::unique_ptr<Connection>> pool;\npool.emplace_back(new Connection(host));   // line 1\npool.push_back(new Connection(host));      // line 2",
+    "options": [
+      "Only line 2",
+      "Both lines",
+      "Only line 1",
+      "Neither line"
+    ],
+    "key": "C",
+    "solution": "The std::unique_ptr constructor that takes a raw pointer is explicit. push_back expects a std::unique_ptr<Connection>, and the raw pointer cannot be converted implicitly, so line 2 does not compile. emplace_back passes its arguments directly to the constructor, which may be explicit, so line 1 compiles. Line 1 still has a flaw: if the vector must grow and that allocation throws, the new Connection is leaked because no unique_ptr owns it yet. pool.push_back(std::make_unique<Connection>(host)) (C++14) avoids both problems."
+  },
+  {
+    "id": "tft-0139",
+    "category": "I/O",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "users.txt has 3 lines, and the last line ends with a newline. What is count after the loop?",
+    "code": "std::ifstream file(\"users.txt\");\nstd::string line;\nint count = 0;\nwhile (!file.eof()) {\n    std::getline(file, line);\n    ++count;\n}",
+    "options": [
+      "3",
+      "4",
+      "2",
+      "The loop never ends"
+    ],
+    "key": "B",
+    "solution": "eof() becomes true only after a read has tried to go past the end of the file. After the third line has been read, the end has not been hit yet, so the loop runs a fourth time; that getline fails and leaves line empty, and count still becomes 4. Real code then processes a bogus empty record. Test the read itself: while (std::getline(file, line)) { ... }."
+  },
+  {
+    "id": "tft-0140",
+    "category": "Core C++",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "An image service computes buffer sizes. int is 32 bits. What is wrong with this code?",
+    "code": "int width = 50000;\nint height = 50000;\nstd::int64_t bytes = width * height * 4;\nstd::vector<std::uint8_t> buffer(bytes);",
+    "options": [
+      "Nothing: the product is computed in std::int64_t, the destination type",
+      "The product wraps modulo 2^32, which is well-defined for int",
+      "The product overflows int before it is converted, which is undefined behavior",
+      "It does not compile, because converting int to std::int64_t narrows"
+    ],
+    "key": "C",
+    "solution": "The type of the variable being initialized does not affect how the right-hand side is evaluated. All the operands are int, so the multiplication is done in 32-bit int, and width * height = 2,500,000,000 already exceeds INT_MAX (2,147,483,647). Signed overflow is undefined behavior; in practice it often produces a wrong, small or negative size, a classic cause of heap buffer overflows. Convert before multiplying, as in std::int64_t{width} * height * 4, and check sizes that come from untrusted input against a sensible limit. -fsanitize=undefined reports the overflow at run time."
+  },
+  {
+    "id": "tft-0141",
+    "category": "Polymorphism",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "A drawing editor duplicates shapes through base-class pointers. Is Circle::clone a valid override?",
+    "code": "struct Shape {\n    virtual ~Shape() = default;\n    virtual Shape* clone() const { return new Shape(*this); }\n};\n\nstruct Circle : Shape {\n    Circle* clone() const override { return new Circle(*this); }\n};",
+    "options": [
+      "No: an override must return exactly Shape*",
+      "Yes, but a call through a Shape* creates only a Shape",
+      "No: override cannot be used when the return type differs",
+      "Yes: a pointer to a derived class is a valid covariant return type"
+    ],
+    "key": "D",
+    "solution": "An override may return a pointer or reference to a class derived from the base version's return type. A call through Shape* still runs Circle::clone and returns the new Circle as a Shape*, and a call on a Circle gets a Circle* without a cast. Covariance does not extend to smart pointers, so a function returning std::unique_ptr<Circle> cannot override one returning std::unique_ptr<Shape>; the usual pattern is a public non-virtual clone() that wraps a private virtual function returning a raw pointer."
+  },
+  {
+    "id": "tft-0142",
+    "category": "Linux systems",
+    "difficulty": "Intermediate",
+    "standard": "POSIX",
+    "prompt": "What is wrong with the way this code checks why open() failed?",
+    "code": "int fd = ::open(path, O_RDONLY);\nif (fd < 0) {\n    log_error(\"cannot open \" + std::string(path));\n    if (errno == ENOENT) {\n        create_default_config(path);\n    }\n}",
+    "options": [
+      "Nothing: errno keeps the value set by open() until open() is called again",
+      "log_error() may overwrite errno before it is tested",
+      "errno is a global, so another thread may have changed it meanwhile",
+      "Successful calls reset errno to 0, so the ENOENT test can never pass"
+    ],
+    "key": "B",
+    "solution": "errno is only meaningful immediately after the call that failed. Building the string and writing the log message can allocate memory and make system calls, and library functions may change errno even when they succeed. Copy it first, as in const int err = errno;, then log and test err. errno is thread-local, so other threads cannot interfere; the risk comes from calls made by the same thread."
+  },
+  {
+    "id": "tft-0143",
+    "category": "Strings",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "frame points to a 6-byte binary message whose bytes are 01 02 00 7F 10 20. How many bytes does payload hold?",
+    "code": "const char* frame = receive_frame();\nstd::string payload(frame);",
+    "options": [
+      "6",
+      "3",
+      "7",
+      "2"
+    ],
+    "key": "D",
+    "solution": "The const char* constructor treats its argument as a null-terminated C string and stops at the first zero byte, so payload holds only the first two bytes. The rest of the message is silently lost. Binary data needs an explicit length, as in std::string payload(frame, frame_len);, and a byte container such as std::vector<std::uint8_t> or std::span<const std::byte> states the intent more clearly."
+  },
+  {
+    "id": "tft-0144",
+    "category": "Containers",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "A listener may call unsubscribe(this) from inside on_event(). What happens when it does?",
+    "code": "std::vector<Listener*> listeners_;\n\nvoid notify(const Event& e) {\n    for (Listener* l : listeners_) {\n        l->on_event(e);\n    }\n}\n\nvoid unsubscribe(Listener* l) {\n    listeners_.erase(std::find(listeners_.begin(), listeners_.end(), l));\n}",
+    "options": [
+      "Nothing: erasing from a vector leaves existing iterators valid",
+      "The next listener is notified twice, but the behavior is well-defined",
+      "erase invalidates the loop's iterators, so the behavior is undefined",
+      "erase throws std::logic_error because the vector is being iterated"
+    ],
+    "key": "C",
+    "solution": "A range-based for loop holds iterators to the current position and to the end. vector::erase invalidates iterators at and after the erased element, including both of those, so continuing the loop is undefined behavior. In practice a listener is skipped or the loop runs past the end. Common fixes are to iterate over a copy of the list, or to mark listeners for removal during notification and erase them once the loop has finished."
+  },
+  {
+    "id": "tft-0145",
+    "category": "Object lifetime",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "A helper returns the default retry delays. What happens when the loop runs?",
+    "code": "std::initializer_list<int> default_delays_ms() {\n    return {100, 200, 400};\n}\n\nfor (int delay : default_delays_ms()) {\n    wait_ms(delay);\n}",
+    "options": [
+      "It waits 100, 200 and 400 ms, because the list keeps its array alive",
+      "It does not compile, because std::initializer_list cannot be returned",
+      "Undefined behavior: the list's backing array no longer exists",
+      "It waits 0 ms three times, because the destroyed array is zero-filled"
+    ],
+    "key": "C",
+    "solution": "A std::initializer_list does not own its elements: it refers to a temporary array that the braced list creates. In a return statement, that array lives only until the function returns, so the returned list refers to a destroyed array and the loop reads dead objects. GCC warns about this with -Winit-list-lifetime, which is enabled by default. Return an owning container such as std::vector<int> or std::array<int, 3>."
+  },
+  {
+    "id": "tft-0146",
+    "category": "Containers",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "A map tile cache is keyed by (x, y) coordinates. What happens when this is compiled?",
+    "code": "std::unordered_map<std::pair<int, int>, Tile> cache;\ncache[{3, 4}] = load_tile(3, 4);",
+    "options": [
+      "It compiles, because std::hash is specialized for std::pair",
+      "It compiles, but every key hashes to the same bucket",
+      "It compiles, but using a pair as a key is undefined behavior",
+      "It does not compile: there is no std::hash for std::pair"
+    ],
+    "key": "D",
+    "solution": "std::unordered_map uses std::hash<Key> by default, and the standard library specializes std::hash for scalars, strings, smart pointers and some other library types, but not for std::pair or std::tuple. Pass a hash type as the third template argument. Combine the two values with good mixing: a simple x ^ y sends (3, 4) and (4, 3), and every (n, n), to the same hash. For two 32-bit ints, packing them into one 64-bit integer and hashing that is simple and effective."
+  },
+  {
+    "id": "tft-0147",
+    "category": "Memory",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "An image cache hands out std::shared_ptr<Image> and keeps a std::weak_ptr to each image. Images are created with std::make_shared, and each Image stores its pixels in a fixed-size member array, so sizeof(Image) is about 50 MB. After every user has released an image, while the cache entry still exists, what has happened?",
+    "code": "",
+    "options": [
+      "The Image is destroyed and its 50 MB is returned to the allocator",
+      "The Image stays alive, because the weak_ptr still refers to it",
+      "The Image is destroyed, but its memory stays allocated while the weak_ptr exists",
+      "The Image's memory is reclaimed only when the program exits"
+    ],
+    "key": "C",
+    "solution": "std::make_shared puts the object and the control block in a single allocation. The Image is destroyed when the last shared_ptr releases it, but the control block must stay while any weak_ptr refers to it, and because the two share one allocation, the object's memory stays allocated too. For large objects that are observed by long-lived weak_ptrs, use std::shared_ptr<Image>(new Image(...)) so the object has its own allocation and is freed as soon as it is destroyed, or remove expired entries from the cache promptly. If Image kept its pixels in a separately allocated buffer such as a std::vector, the destructor would free that buffer, and only sizeof(Image) would stay allocated."
+  },
+  {
+    "id": "tft-0148",
+    "category": "Concurrency",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "What can go wrong with this progress loop?",
+    "code": "auto result = std::async(compute_report);   // default launch policy\nwhile (result.wait_for(std::chrono::milliseconds(100))\n       != std::future_status::ready) {\n    update_progress_bar();\n}",
+    "options": [
+      "Nothing: the default launch policy always starts a new thread",
+      "wait_for blocks until the task is ready, so the bar never updates",
+      "Calling wait_for repeatedly on one future is undefined behavior",
+      "With the default policy the task may be deferred, so the loop never ends"
+    ],
+    "key": "D",
+    "solution": "The default policy is std::launch::async | std::launch::deferred, so the implementation may defer the task until get() or wait() is called. A deferred task never starts on its own, so wait_for returns std::future_status::deferred immediately each time, and this loop spins forever. Pass std::launch::async when the task must run concurrently, or handle future_status::deferred. GCC's libstdc++ normally starts a thread for the default policy, so the bug can stay hidden until the code runs with another implementation."
+  },
+  {
+    "id": "tft-0149",
+    "category": "Strings",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "A configuration file contains port = 80O, a typo with a capital letter O at the end. What does the loader do?",
+    "code": "int port = std::stoi(value);   // value is \"80O\"\nlisten_on(port);",
+    "options": [
+      "std::stoi throws std::invalid_argument, so loading fails",
+      "port is set to 0, because the value is not a valid number",
+      "The behavior is undefined, because the input is malformed",
+      "It listens on port 80, and the typo goes unnoticed"
+    ],
+    "key": "D",
+    "solution": "std::stoi converts the longest valid prefix and ignores the rest, so \"80O\" yields 80 without any error. It throws std::invalid_argument only when no digits can be converted at all, and std::out_of_range when the value does not fit in an int. To reject trailing garbage, pass a std::size_t* to receive the number of characters used and check that it equals value.size(), or use std::from_chars (C++17) and check the returned pointer. Also check that the port is in range."
+  },
+  {
+    "id": "tft-0150",
+    "category": "Time",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "A request took 1999 ms and the metrics API takes whole seconds. What happens with lines 1 and 2?",
+    "code": "std::chrono::milliseconds elapsed{1999};\nstd::chrono::seconds a = elapsed;                                    // line 1\nauto b = std::chrono::duration_cast<std::chrono::seconds>(elapsed);  // line 2",
+    "options": [
+      "Both compile; a and b are both 2 seconds",
+      "Both compile; a and b are both 1 second",
+      "Both compile; a is 2 seconds and b is 1 second",
+      "Line 1 does not compile; b is 1 second"
+    ],
+    "key": "D",
+    "solution": "std::chrono allows implicit conversions only when no precision can be lost, such as from seconds to milliseconds. Converting milliseconds to whole seconds could lose information, so line 1 is rejected at compile time. duration_cast performs the conversion explicitly and truncates toward zero, so b is 1 second. For a different rounding, C++17 provides std::chrono::round, floor and ceil; round gives 2 seconds here."
+  },
+  {
+    "id": "tft-0151",
+    "category": "Core C++",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "config.h is included by several .cpp files that are linked into one program. What happens?",
+    "code": "// config.h\nconst int kMaxRetries = 5;\nint g_timeout_ms = 2000;",
+    "options": [
+      "Both are fine, because each file includes the header only once",
+      "Both fail to link with multiple definition errors",
+      "kMaxRetries is fine; g_timeout_ms fails to link",
+      "kMaxRetries fails to link; g_timeout_ms is fine"
+    ],
+    "key": "C",
+    "solution": "A namespace-scope const variable that is not declared extern or inline has internal linkage, so each file gets its own private kMaxRetries and nothing clashes. g_timeout_ms is a non-const variable with external linkage, defined in every file that includes the header, which violates the one-definition rule; the linker reports it as a multiple definition. Declare it extern int g_timeout_ms; in the header and define it in exactly one .cpp file, or, since C++17, define it as inline int g_timeout_ms = 2000;. For shared constants, inline constexpr also gives one object for the whole program."
+  },
+  {
+    "id": "tft-0152",
+    "category": "Linux systems",
+    "difficulty": "Intermediate",
+    "standard": "POSIX",
+    "prompt": "A process installs a SIGCHLD handler with sigaction() and without SA_RESTART. A child exits while the main thread is blocked in read() on a pipe with no data. What happens to the read() call?",
+    "code": "",
+    "options": [
+      "It can fail with -1 and errno set to EINTR",
+      "It keeps waiting, because the kernel resumes it transparently",
+      "The process is terminated, because SIGCHLD's default action kills it",
+      "It returns 0, as it would at the end of the file"
+    ],
+    "key": "A",
+    "solution": "When a signal handler runs while a thread is blocked in a slow system call such as read() on a pipe, socket or terminal, the call is interrupted and fails with EINTR, unless the handler was installed with SA_RESTART, in which case most such calls restart automatically. Robust code retries on EINTR, typically in a small wrapper loop. On Linux, some calls, including poll() and select(), are never restarted, whatever the flags."
+  },
+  {
+    "id": "tft-0153",
+    "category": "Debugging",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "The release build is compiled with -DNDEBUG. What happens to init_hardware()?",
+    "code": "assert(init_hardware() && \"hardware init failed\");\nstart_control_loop();",
+    "options": [
+      "It is called, but its return value is not checked",
+      "It is called, and the program aborts if it returns false",
+      "It is never called, because assert does not evaluate its argument",
+      "It does not compile, because assert cannot take a string literal"
+    ],
+    "key": "C",
+    "solution": "When NDEBUG is defined, assert(expr) expands to ((void)0), and its argument is not evaluated at all. The release build therefore never initializes the hardware, while debug builds work, which makes this bug hard to reproduce. Keep side effects out of assert: call the function, store the result, and assert on the stored value. Checks that must also run in release builds need ordinary error handling."
+  },
+  {
+    "id": "tft-0154",
+    "category": "Concurrency",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "collect() fills in a Stats object passed by reference. What happens with this code?",
+    "code": "void collect(Stats& stats);\n\nStats stats;\nstd::thread t(collect, stats);\nt.join();\nprint(stats);",
+    "options": [
+      "It works, and collect() fills in stats",
+      "It compiles, but collect() fills in a copy of stats",
+      "It compiles, but sharing stats between threads is a data race",
+      "It does not compile, because std::thread passes stats as an rvalue"
+    ],
+    "key": "D",
+    "solution": "std::thread copies its arguments into storage owned by the new thread and passes them to the function as rvalues, and an rvalue cannot bind to a non-const lvalue reference, so the code does not compile. Pass std::ref(stats) to send a reference; stats must then stay alive until the thread has finished with it, which the join() here ensures. If collect() took Stats by value, the code would compile and silently fill in a copy."
+  },
+  {
+    "id": "tft-0155",
+    "category": "RAII",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "Plugin's destructor is not virtual. What happens when p goes out of scope?",
+    "code": "struct Plugin {\n    ~Plugin() {}   // not virtual\n};\nstruct AudioPlugin : Plugin {\n    std::vector<float> buffer;\n    ~AudioPlugin() { release_device(); }\n};\n\n{\n    std::shared_ptr<Plugin> p = std::make_shared<AudioPlugin>();\n}",
+    "options": [
+      "Only ~Plugin() runs, so the device and the buffer leak",
+      "The behavior is undefined, as with delete through a Plugin*",
+      "It does not compile without a virtual destructor in Plugin",
+      "~AudioPlugin() runs, because the control block destroys an AudioPlugin"
+    ],
+    "key": "D",
+    "solution": "A shared_ptr's control block records how to destroy the object it was created for. make_shared<AudioPlugin>() creates one that destroys an AudioPlugin, and converting to shared_ptr<Plugin> keeps that control block, so the right destructor runs. std::unique_ptr<Plugin> has no such mechanism: it calls delete on a Plugin*, which is undefined behavior here. Do not rely on this shared_ptr behavior: give polymorphic base classes a virtual destructor."
+  },
+  {
+    "id": "tft-0156",
+    "category": "Algorithms",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is wrong with this conversion of temperature readings?",
+    "code": "std::vector<double> celsius = read_sensors();\nstd::vector<double> fahrenheit;\nstd::transform(celsius.begin(), celsius.end(), fahrenheit.begin(),\n               [](double c) { return c * 9 / 5 + 32; });",
+    "options": [
+      "Nothing: std::transform grows fahrenheit as it writes",
+      "fahrenheit is empty, so the writes go out of bounds",
+      "It does not compile, because the output must be an inserter",
+      "fahrenheit stays empty, but the behavior is well-defined"
+    ],
+    "key": "B",
+    "solution": "Algorithms write through the output iterator they are given and never add elements to a container. fahrenheit has no elements, so writing through fahrenheit.begin() goes out of bounds. Pass std::back_inserter(fahrenheit) to append, ideally after fahrenheit.reserve(celsius.size()), or create the elements first with fahrenheit.resize(celsius.size())."
+  },
+  {
+    "id": "tft-0157",
+    "category": "Concurrency",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "Several threads call get_config(). What is wrong with this lazy initialization?",
+    "code": "Config* g_config = nullptr;\nstd::mutex g_mutex;\n\nConfig* get_config() {\n    if (g_config == nullptr) {\n        std::lock_guard<std::mutex> lock(g_mutex);\n        if (g_config == nullptr) {\n            g_config = new Config(load());\n        }\n    }\n    return g_config;\n}",
+    "options": [
+      "Nothing: checking again under the lock makes the pattern safe",
+      "Nothing serious: at worst two Configs are created and one leaks",
+      "The unlocked first read races with the write, which is undefined behavior",
+      "It deadlocks when two threads call get_config() at the same time"
+    ],
+    "key": "C",
+    "solution": "The first check reads g_config without holding the mutex while another thread may be writing it. That is a data race, so the behavior is undefined. In practice the compiler or the CPU can make the new pointer visible before the stores that construct the Config, so a reader may use a partly constructed object. Use a function-local static or std::call_once, or make the pointer a std::atomic<Config*> and load it with acquire ordering and store it with release ordering."
+  },
+  {
+    "id": "tft-0158",
+    "category": "Time",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is the risk in using system_clock for this 30-second timeout?",
+    "code": "auto deadline = std::chrono::system_clock::now() + std::chrono::seconds(30);\nwhile (std::chrono::system_clock::now() < deadline) {\n    if (poll_device()) {\n        return true;\n    }\n}\nreturn false;",
+    "options": [
+      "system_clock has only one-second resolution, so the timeout is imprecise",
+      "None: system_clock and steady_clock are the same clock on Linux",
+      "system_clock::now() is not thread-safe and must be called under a lock",
+      "Wall-clock time can be changed, so the timeout may end too early or too late"
+    ],
+    "key": "D",
+    "solution": "std::chrono::system_clock represents wall-clock time and jumps forwards or backwards when the system time is set, for example by an administrator or by NTP correcting a large error. If the clock steps back an hour, this loop runs an hour too long; if it steps forward, the timeout expires at once. std::chrono::steady_clock is monotonic and never goes backwards, which is what timeouts and elapsed-time measurements need. Use system_clock for timestamps that people read or that are stored in logs."
+  },
+  {
+    "id": "tft-0159",
+    "category": "Modern C++",
+    "difficulty": "Intermediate",
+    "standard": "C++17+",
+    "prompt": "The configuration file contains enable_tls = false. What does this code do?",
+    "code": "std::optional<bool> read_flag(const Config& cfg, std::string_view key);\n\nif (read_flag(cfg, \"enable_tls\")) {\n    enable_tls();\n}",
+    "options": [
+      "It does not call enable_tls(), because the stored value is false",
+      "It does not compile, because std::optional<bool> is ambiguous in a condition",
+      "It calls enable_tls(), because the optional contains a value",
+      "It throws std::bad_optional_access"
+    ],
+    "key": "C",
+    "solution": "A std::optional converts to bool to report whether it contains a value, not what that value is. The key is present, so the condition is true even though the stored value is false. Test the value explicitly, for example read_flag(cfg, \"enable_tls\").value_or(false), and decide deliberately what a missing key should mean. The same trap applies to std::optional<int> holding 0."
+  },
+  {
+    "id": "tft-0160",
+    "category": "Memory",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "Code ported from C allocates a record with malloc. What is the behavior?",
+    "code": "struct Record {\n    int id;\n    std::string name;\n};\n\nauto* r = static_cast<Record*>(std::malloc(sizeof(Record)));\nr->id = 1;\nr->name = \"sensor-1\";",
+    "options": [
+      "It works, because malloc returns memory aligned for any Record",
+      "Undefined: no Record object exists in that memory",
+      "Only the string assignment is wrong, because name starts empty",
+      "It is well-defined, but it leaks once std::free is called"
+    ],
+    "key": "B",
+    "solution": "malloc allocates storage but runs no constructor. Record has a std::string member, so it is not an implicit-lifetime type, and no Record object exists in that memory. Assigning to r->name calls a member function on a string whose constructor never ran, which typically crashes or corrupts memory. Use new Record{}, or better a std::unique_ptr<Record> from std::make_unique<Record>() (C++14). If malloc is required, construct the object with placement new and destroy it explicitly before calling std::free."
+  },
+  {
+    "id": "tft-0161",
+    "category": "Networking",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "A device sends this header to a server written in a different language. What is wrong with sending the struct directly?",
+    "code": "struct Header {\n    std::uint8_t  type;\n    std::uint32_t length;\n    std::uint16_t checksum;\n};\n\nHeader h{1, payload_size, crc};\nsend(sock, &h, sizeof h, 0);",
+    "options": [
+      "Padding and byte order depend on the compiler and CPU, so the layout is not portable",
+      "Nothing: sizeof h is always 7, because the members are fixed-width types",
+      "Nothing, provided that both ends run on 64-bit processors",
+      "std::uint32_t is not trivially copyable, so it cannot be sent this way"
+    ],
+    "key": "A",
+    "solution": "With typical alignment, Header is 12 bytes rather than 7: three padding bytes follow type and two follow checksum. The padding bytes can contain leftover memory, which may leak data. The multi-byte fields are sent in the sender's native byte order, which is little-endian on x86 and on ARM as normally configured, while network protocols usually specify big-endian. Write each field into a byte buffer at a defined offset and in a defined byte order, for example with htonl()/htons() or explicit shifts."
+  },
+  {
+    "id": "tft-0162",
+    "category": "Algorithms",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "This code is meant to remove duplicate user IDs. What does ids contain afterwards?",
+    "code": "std::vector<int> ids{42, 42, 7, 42};\nids.erase(std::unique(ids.begin(), ids.end()), ids.end());",
+    "options": [
+      "42, 7, 42",
+      "42, 7",
+      "7, 42",
+      "42, 42, 7, 42"
+    ],
+    "key": "A",
+    "solution": "std::unique removes only consecutive duplicates, keeping the first element of each run. The two leading 42s collapse into one, but the last 42 is not next to another 42, so it stays. To remove all duplicates, sort first and then apply std::unique and erase, or insert the IDs into a std::set or std::unordered_set if their order does not matter."
+  },
+  {
+    "id": "tft-0163",
+    "category": "Ranges",
+    "difficulty": "Advanced",
+    "standard": "C++20+",
+    "prompt": "load_ids() returns a std::vector<int> by value. What is wrong with this code?",
+    "code": "auto active_ids(const std::vector<int>& ids) {\n    return ids | std::views::filter([](int id) { return id > 0; });\n}\n\nauto r = active_ids(load_ids());\nfor (int id : r) {\n    process(id);\n}",
+    "options": [
+      "Nothing: the view stores its own copy of the vector it adapts",
+      "It does not compile, because a view cannot be returned from a function",
+      "Nothing: filter runs immediately, and r holds the filtered results",
+      "r refers to a temporary vector that is destroyed before the loop runs"
+    ],
+    "key": "D",
+    "solution": "Views are lazy, and a view built from an lvalue only refers to that range instead of copying it. ids is a reference to the temporary returned by load_ids(), so the view refers to that temporary, which is destroyed when the declaration of r completes. Iterating r afterwards is undefined behavior. Keep the data in a named variable that outlives the view, or take the vector by value and return std::move(ids) | std::views::filter(...), which moves the vector into an owning view (std::ranges::owning_view, added to C++20 by P2415)."
+  },
+  {
+    "id": "tft-0164",
+    "category": "Concurrency",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "process_batch() throws std::runtime_error on bad input. What happens when it does?",
+    "code": "void worker() {\n    process_batch();\n}\n\nint main() {\n    try {\n        std::thread t(worker);\n        t.join();\n    } catch (const std::exception& e) {\n        std::cerr << e.what() << '\\n';\n    }\n}",
+    "options": [
+      "std::terminate is called, ending the process",
+      "main's handler catches the exception and prints its message",
+      "The exception is discarded, and join() returns normally",
+      "join() rethrows the worker's exception in the main thread"
+    ],
+    "key": "A",
+    "solution": "Each thread has its own call stack, and an exception that escapes the function run by a std::thread calls std::terminate, which ends the whole process. It is never delivered to the thread that calls join(). Catch exceptions inside the thread function, and if the caller needs them, store a std::exception_ptr obtained with std::current_exception() and rethrow it after join() with std::rethrow_exception(). std::async and std::packaged_task do this for you: future::get() rethrows the exception."
+  },
+  {
+    "id": "tft-0165",
+    "category": "RAII",
+    "difficulty": "Advanced",
+    "standard": "C++17+",
+    "prompt": "A Session registers itself with the server as soon as it is created. What happens?",
+    "code": "class Session : public std::enable_shared_from_this<Session> {\npublic:\n    explicit Session(Server& server) {\n        server.add(shared_from_this());\n    }\n};\n\nauto s = std::make_shared<Session>(server);",
+    "options": [
+      "The server receives a shared_ptr that shares ownership with s",
+      "shared_from_this() returns an empty shared_ptr",
+      "shared_from_this() throws std::bad_weak_ptr",
+      "It does not compile, because Session is incomplete in its constructor"
+    ],
+    "key": "C",
+    "solution": "enable_shared_from_this keeps a weak_ptr that is filled in only when the first shared_ptr takes ownership, which happens after the constructor finishes. During construction nothing owns the object yet, so since C++17 shared_from_this() throws std::bad_weak_ptr; before C++17 the behavior was undefined. Register the session in a separate start() function called after make_shared, or in a static factory function that creates the session and then registers it."
+  },
+  {
+    "id": "tft-0166",
+    "category": "Concurrency",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "Several threads call logger() for the first time at the same moment. What does the language guarantee?",
+    "code": "Logger& logger() {\n    static Logger instance(\"/var/log/app.log\");\n    return instance;\n}",
+    "options": [
+      "Two Logger objects may be constructed unless a mutex is added",
+      "Construction is a data race, so the behavior is undefined",
+      "instance is constructed exactly once, and other threads wait for it",
+      "instance is constructed during static initialization, before main()"
+    ],
+    "key": "C",
+    "solution": "Since C++11, the initialization of a function-local static variable is thread-safe: one thread runs the constructor, and other threads that reach the declaration meanwhile block until it has finished. If the constructor throws, initialization is attempted again on the next call. This makes a function-local static the simplest correct lazily initialized singleton. It does not make Logger's own member functions thread-safe; they still need their own synchronization."
+  },
+  {
+    "id": "tft-0167",
+    "category": "Strings",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "A request filter is meant to reject any path containing \"..\". What does it do with \"../etc/passwd\"?",
+    "code": "bool is_safe(const std::string& path) {\n    if (path.find(\"..\")) {\n        return false;   // reject\n    }\n    return true;\n}",
+    "options": [
+      "It accepts it, because the match position 0 converts to false",
+      "It rejects it, because find() locates the \"..\"",
+      "It throws std::out_of_range, because \"..\" is at the start",
+      "It does not compile, because std::size_t does not convert to bool"
+    ],
+    "key": "A",
+    "solution": "find returns the position of the match. \"..\" starts at position 0, which converts to false, so this path is accepted. A path without \"..\" makes find return std::string::npos, which is non-zero, so every harmless path is rejected: the test is backwards in both directions. Compare with npos, as in path.find(\"..\") != std::string::npos, or use path.contains(\"..\") in C++23. Robust path validation should canonicalize the path rather than search for substrings."
+  },
+  {
+    "id": "tft-0168",
+    "category": "Embedded C++",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "A service stops cleanly on SIGTERM. Which declaration lets the signal handler set the stop flag with well-defined behavior?",
+    "code": "void on_sigterm(int) {\n    stop_requested = 1;\n}\n\nwhile (!stop_requested) {\n    serve_one_request();\n}",
+    "options": [
+      "bool stop_requested = false;",
+      "volatile std::sig_atomic_t stop_requested = 0;",
+      "int stop_requested = 0; together with a std::mutex locked in the handler and in the loop",
+      "volatile bool stop_requested = false;"
+    ],
+    "key": "B",
+    "solution": "A signal handler may safely write to objects of type volatile std::sig_atomic_t and to lock-free atomic objects, such as a std::atomic<bool> for which is_always_lock_free is true. If the handler modifies a plain bool, its value becomes undefined, and the compiler may also keep the flag in a register so the loop never sees the change. volatile alone is not enough: the guarantee covers only volatile std::sig_atomic_t, so volatile bool is still undefined. Locking a mutex in a signal handler can deadlock, because the signal may arrive while the same thread already holds that mutex. In a multithreaded program, prefer a lock-free std::atomic<bool>."
+  },
+  {
+    "id": "tft-0169",
+    "category": "Performance",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "Profiling shows this loop copying every string and Account. Why?",
+    "code": "std::map<std::string, Account> accounts;\n\nfor (const std::pair<std::string, Account>& entry : accounts) {\n    total += entry.second.balance;\n}",
+    "options": [
+      "A range-based for loop always copies each element it visits",
+      "Binding a const reference to a map element always makes a copy",
+      "std::map stores its values by pointer, so each access copies them",
+      "Each element is converted to a temporary std::pair<std::string, Account>"
+    ],
+    "key": "D",
+    "solution": "The element type of std::map<K, V> is std::pair<const K, V>. A reference to std::pair<std::string, Account> cannot bind to that type directly, so for every element the compiler creates a temporary pair, copying both the string and the Account, and binds the reference to the temporary. Write const auto& entry, or use a structured binding: for (const auto& [name, account] : accounts). GCC warns about this with -Wrange-loop-construct, which -Wall enables."
+  },
+  {
+    "id": "tft-0170",
+    "category": "Lambdas",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "A C library provides the registration function below. Which call compiles?",
+    "code": "// C API\nvoid register_handler(void (*handler)(int event, void* user), void* user);\n\nDevice dev;   // Device has a member function void on_event(int)",
+    "options": [
+      "register_handler([&dev](int e, void*) { dev.on_event(e); }, nullptr);",
+      "register_handler([&](int e, void*) { dev.on_event(e); }, nullptr);",
+      "register_handler([](int e, void* u) { static_cast<Device*>(u)->on_event(e); }, &dev);",
+      "register_handler(std::function<void(int, void*)>([&dev](int e, void*) { dev.on_event(e); }), nullptr);"
+    ],
+    "key": "C",
+    "solution": "Only a lambda with an empty capture list converts to a plain function pointer, because a function pointer has nowhere to store captured state. Any capture, including a capture default such as [&], removes that conversion, and a std::function cannot be converted to a function pointer either. C APIs pass a void* user-data argument for exactly this purpose: hand over the object's address and cast it back inside a captureless lambda. The object must stay alive for as long as the handler is registered."
+  },
+  {
+    "id": "tft-0171",
+    "category": "Modern C++",
+    "difficulty": "Intermediate",
+    "standard": "C++17+",
+    "prompt": "A storage API marks its error-reporting function [[nodiscard]]. What does the standard say about the call in shutdown()?",
+    "code": "[[nodiscard]] std::error_code flush_to_disk();\n\nvoid shutdown() {\n    flush_to_disk();   // result ignored\n}",
+    "options": [
+      "It is ill-formed, so shutdown() does not compile",
+      "std::terminate is called if the result holds an error",
+      "Nothing: [[nodiscard]] applies only to class types",
+      "It compiles; compilers are encouraged to warn"
+    ],
+    "key": "D",
+    "solution": "[[nodiscard]] is a request for a diagnostic, not a language rule: the standard encourages a warning when the result is discarded, and the code still compiles. GCC and Clang warn by default, and -Werror turns the warning into an error. If discarding is intended, cast to void, (void)flush_to_disk();. C++20 lets you state the reason, for example [[nodiscard(\"data may be lost\")]]."
+  },
+  {
+    "id": "tft-0172",
+    "category": "Core C++",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "The motor controller receives cmd == Command::Stop. Which functions run?",
+    "code": "switch (cmd) {\ncase Command::Start:\n    start_motor();\n    break;\ncase Command::Stop:\n    stop_motor();\ncase Command::Reset:\n    reset_controller();\n    break;\n}",
+    "options": [
+      "Only stop_motor()",
+      "stop_motor() and then reset_controller()",
+      "Only reset_controller()",
+      "stop_motor(), reset_controller() and then start_motor()"
+    ],
+    "key": "B",
+    "solution": "A case label is only an entry point. There is no break after stop_motor(), so execution falls through into the Reset case and the controller is reset as well. Mark deliberate fall-through with [[fallthrough]]; (C++17), and build with -Wimplicit-fallthrough, which GCC enables with -Wextra, to catch accidental ones."
+  },
+  {
+    "id": "tft-0173",
+    "category": "Memory",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "On a typical Linux system, what happens when process_image() runs?",
+    "code": "void process_image() {\n    std::uint8_t pixels[4096 * 4096 * 3];   // 48 MiB\n    decode_into(pixels);\n    // ...\n}",
+    "options": [
+      "The compiler moves large local arrays to the heap automatically",
+      "Nothing: the stack grows on demand without a fixed limit",
+      "It overflows the stack, typically crashing with SIGSEGV",
+      "It does not compile, because local arrays are limited to 1 MiB"
+    ],
+    "key": "C",
+    "solution": "Local arrays live on the stack. On Linux the main thread's stack is usually limited to 8 MiB (see ulimit -s), and threads created with std::thread typically get a similar fixed size, so a 48 MiB local array overflows it and the program usually crashes with a segmentation fault when the memory is touched. Allocate large buffers on the heap, for example std::vector<std::uint8_t> pixels(4096 * 4096 * 3);. GCC's -Wstack-usage= or -Wframe-larger-than= options can flag large stack frames at compile time."
+  },
+  {
+    "id": "tft-0174",
+    "category": "Linux systems",
+    "difficulty": "Intermediate",
+    "standard": "POSIX",
+    "prompt": "A server forks a worker process for each job and never calls wait() or waitpid(). What happens to each worker when it exits?",
+    "code": "",
+    "options": [
+      "It is removed from the process table as soon as it exits",
+      "It becomes a zombie until the parent collects its exit status",
+      "It keeps running until the parent calls wait() for it",
+      "init adopts and reaps it at once, while the parent is still running"
+    ],
+    "key": "B",
+    "solution": "When a process exits, the kernel releases its memory and most other resources but keeps a small entry holding its PID and exit status so that the parent can collect them with wait() or waitpid(). Until then the child is a zombie, shown as Z or <defunct> by ps. A long-running server that never reaps its children slowly uses up its process-count limit and the system's PIDs. Reap children with waitpid(-1, &status, WNOHANG) in a loop, for example after SIGCHLD. Alternatively, setting SIGCHLD to SIG_IGN makes the kernel reap them automatically. If the parent exits, init or a subreaper adopts and reaps the zombies."
+  },
+  {
+    "id": "tft-0175",
+    "category": "Error handling",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "The Socket constructor throws when the host is unreachable. What happens to log_ in that case?",
+    "code": "class Connection {\n    std::FILE* log_;\n    Socket* socket_;\npublic:\n    explicit Connection(const std::string& host)\n        : log_(std::fopen(\"conn.log\", \"a\")),\n          socket_(new Socket(host)) {}   // may throw\n\n    ~Connection() {\n        delete socket_;\n        std::fclose(log_);\n    }\n};",
+    "options": [
+      "~Connection() runs during unwinding and closes it",
+      "std::terminate is called, because constructors must not throw",
+      "It leaks, because ~Connection() does not run",
+      "It is closed automatically, because log_ is a class member"
+    ],
+    "key": "C",
+    "solution": "A destructor runs only for an object whose constructor completed. When new Socket(host) throws, the Connection never existed, so ~Connection() does not run, and log_ stays open. Members that were already constructed are destroyed during unwinding, but destroying a raw pointer does nothing. Give each resource its own owner, such as std::unique_ptr<Socket> and a std::unique_ptr<std::FILE, Closer>. Then any resources already acquired are released automatically, and the destructor need not be written at all."
+  },
+  {
+    "id": "tft-0176",
+    "category": "Concurrency",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "The worker gives up when the fetch fails, without setting a value. What happens in the thread that calls f.get()?",
+    "code": "void worker(std::promise<Report> p) {\n    std::optional<Data> data = try_fetch();\n    if (!data) {\n        return;   // give up\n    }\n    p.set_value(build_report(*data));\n}\n\nstd::promise<Report> p;\nstd::future<Report> f = p.get_future();\nstd::thread t(worker, std::move(p));\nReport r = f.get();",
+    "options": [
+      "f.get() blocks forever, because no value is ever set",
+      "f.get() throws std::future_error with code broken_promise",
+      "f.get() returns a default-constructed Report",
+      "The behavior is undefined, because the promise no longer exists"
+    ],
+    "key": "B",
+    "solution": "When a std::promise is destroyed without storing a value or an exception, it stores a std::future_error with code std::future_errc::broken_promise in the shared state. f.get() then throws that error instead of waiting forever, so the consumer learns that the producer gave up. To report the real cause, have the worker call p.set_exception(std::make_exception_ptr(FetchError{...})). The thread t must still be joined."
+  },
+  {
+    "id": "tft-0177",
+    "category": "Modern C++",
+    "difficulty": "Advanced",
+    "standard": "C++20+",
+    "prompt": "The updater may only install firmware when new_version > current. Which comparison operators does this declaration make available for Version?",
+    "code": "struct Version {\n    int major;\n    int minor;\n    int patch;\n    auto operator<=>(const Version&) const = default;\n};",
+    "options": [
+      "Only <, <=, > and >=; operator== must be written",
+      "Only <=> itself; the others must be written",
+      "Only == and !=, which are generated from <=>",
+      "All six: ==, !=, <, <=, > and >="
+    ],
+    "key": "D",
+    "solution": "A defaulted operator<=> compares the members in declaration order, major first, and the compiler rewrites a < b, a <= b, a > b and a >= b in terms of it. Defaulting <=> also implicitly declares a defaulted operator==, and a != b is rewritten as !(a == b), so all six operators work. If you write operator<=> by hand instead of defaulting it, operator== is not generated and must be declared separately."
+  },
+  {
+    "id": "tft-0178",
+    "category": "Core C++",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "A wallet applies ten credits of 0.10. With IEEE 754 double, as on all mainstream platforms, what is exact?",
+    "code": "double balance = 0.0;\nfor (int i = 0; i < 10; ++i) {\n    balance += 0.10;\n}\nbool exact = (balance == 1.0);",
+    "options": [
+      "true",
+      "It depends on the optimization level",
+      "false",
+      "The behavior is undefined"
+    ],
+    "key": "C",
+    "solution": "0.10 has no exact binary representation, so each addition introduces a tiny rounding error, and the sum is 0.9999999999999999 rather than 1.0. Comparing computed floating-point values with == is therefore unreliable; compare with a tolerance suited to the magnitudes involved. For money, keep integer cents, for example in a std::int64_t, or use a decimal type so that totals are exact."
+  },
+  {
+    "id": "tft-0179",
+    "category": "Concurrency",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "A UI thread displays a status string while a worker thread updates it, with no other synchronization. Which statement is correct?",
+    "code": "std::string g_status = \"idle\";\n\n// UI thread, every frame:\ndraw_text(g_status);\n\n// worker thread:\ng_status = \"processing file 42\";",
+    "options": [
+      "It is a data race, so the behavior is undefined",
+      "It is safe, because std::string assignment is atomic",
+      "It is safe, because only one thread ever writes",
+      "The UI may briefly show a stale value, but nothing worse"
+    ],
+    "key": "A",
+    "solution": "Standard library types allow concurrent calls to const member functions, but any modification while another thread accesses the same object is a data race, which is undefined behavior. Assigning a new value can reallocate the buffer while draw_text() is reading it, which may print garbage or crash. Protect g_status with a std::mutex held by both threads, or have the worker publish an immutable value, for example a std::shared_ptr<const std::string> stored with std::atomic_store or, in C++20, std::atomic<std::shared_ptr<const std::string>>."
+  },
+  {
+    "id": "tft-0180",
+    "category": "Strings",
+    "difficulty": "Intermediate",
+    "standard": "C++17+",
+    "prompt": "full holds \"/var/log/app.log.bak\". Which file does std::fopen open?",
+    "code": "void open_log(std::string_view path) {\n    std::FILE* f = std::fopen(path.data(), \"a\");\n    // ...\n}\n\nstd::string full = \"/var/log/app.log.bak\";\nopen_log(std::string_view(full).substr(0, 16));   // \"/var/log/app.log\"",
+    "options": [
+      "/var/log/app.log",
+      "None: fopen fails, because the view is not null-terminated",
+      "None: the behavior is undefined, because substr returns a temporary",
+      "/var/log/app.log.bak"
+    ],
+    "key": "D",
+    "solution": "A std::string_view is a pointer and a length, and the characters it refers to need not be followed by a null character. data() returns only the pointer, and std::fopen reads until the first null character, so it sees the whole of full and opens the wrong file. With a view into a buffer that has no null character at all, it would read past the end. When a C API needs a null-terminated string, create one with std::string(path), or take a const std::string& parameter."
+  }
+]
