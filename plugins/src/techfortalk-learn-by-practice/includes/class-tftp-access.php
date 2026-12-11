@@ -108,6 +108,27 @@ final class TFTP_Access {
         return false;
     }
 
+    /** How long an access pass from a topic page stays valid. */
+    const GRANT_TTL = 43200; // 12 hours
+
+    /**
+     * A signed pass that the topic page gives a visitor it has let in, so that
+     * answer checks from that page are accepted even if the subscriber check
+     * gives a different result inside a REST request. Only pages that are
+     * never cached carry a pass (gated topics send no-store headers).
+     */
+    public static function grant($slug) {
+        $expires = time() + self::GRANT_TTL;
+        return $expires . '.' . hash_hmac('sha256', 'tftp-grant|' . $slug . '|' . $expires, wp_salt('auth'));
+    }
+
+    /** Whether a pass from grant() is genuine, unexpired and for this topic. */
+    public static function grant_valid($slug, $grant) {
+        if (!is_string($grant) || !preg_match('/^([0-9]{1,12})\.([a-f0-9]{64})$/D', $grant, $m)) { return false; }
+        if ((int) $m[1] < time() || (int) $m[1] > time() + self::GRANT_TTL + 300) { return false; }
+        return hash_equals(hash_hmac('sha256', 'tftp-grant|' . $slug . '|' . $m[1], wp_salt('auth')), $m[2]);
+    }
+
     /** Whether the current visitor may see and answer this topic's questions. */
     public static function can_practise(array $topic) {
         if (!self::is_gated($topic)) { return true; }

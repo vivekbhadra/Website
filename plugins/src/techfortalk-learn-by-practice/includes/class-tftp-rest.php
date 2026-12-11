@@ -32,6 +32,7 @@ final class TFTP_Rest {
                     return is_string($v) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/D', $v) === 1;
                 }],
                 'choice' => ['required' => true, 'type' => 'string', 'enum' => ['A', 'B', 'C', 'D']],
+                'grant' => ['required' => false, 'type' => 'string'],
             ],
         ]);
     }
@@ -96,6 +97,7 @@ final class TFTP_Rest {
         $q = TFTP_Store::get_question((int) $t['id'], $req['id']);
         if (!$q) { return new WP_Error('tftp_not_found', 'Question not found.', ['status' => 404]); }
         if (!TFTP_Access::can_practise($t)
+            && !TFTP_Access::grant_valid($t['slug'], $req['grant'])
             && !TFTP_Access::in_preview(TFTP_Store::get_questions((int) $t['id']), $q['id'])) {
             return self::subscribers_only_error();
         }

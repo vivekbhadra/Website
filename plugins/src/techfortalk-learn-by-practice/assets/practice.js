@@ -82,6 +82,8 @@
     this.body = el('div', 'tftp-body');
     root.appendChild(this.body);
     this.applyFilter(true);
+    // A visitor returning after all the free questions goes straight to the subscribe panel.
+    if (this.preview && this.counts().answered === this.all.length) { this.view = 'gate'; }
     this.render();
     document.addEventListener('keydown', function (e) { self.onKey(e); });
   }
@@ -142,8 +144,13 @@
   App.prototype.renderToolbar = function () {
     var self = this, bar = el('div', 'tftp-toolbar');
     if (this.preview) {
-      bar.appendChild(el('p', 'tftp-preview-note', 'Free preview: ' + this.all.length + ' of ' + this.preview.total +
+      var note = el('div', 'tftp-preview-note');
+      note.appendChild(el('span', null, 'Free preview: ' + this.all.length + ' of ' + this.preview.total +
         ' questions. Subscribe for free to unlock the rest.'));
+      if (this.view !== 'gate') {
+        note.appendChild(button('tftp-btn tftp-primary tftp-preview-cta', 'Subscribe', function () { self.showGate(); }));
+      }
+      bar.appendChild(note);
       bar.appendChild(this.renderProgress());
       return bar;
     }
@@ -433,9 +440,13 @@
     if (this.cfg.nonce) { headers['X-WP-Nonce'] = this.cfg.nonce; }
     fetch(this.cfg.checkUrl, {
       method: 'POST', headers: headers, credentials: 'same-origin',
-      body: JSON.stringify({ id: q.id, choice: letter })
+      body: JSON.stringify(this.cfg.grant ? { id: q.id, choice: letter, grant: this.cfg.grant } : { id: q.id, choice: letter })
     }).then(function (res) {
-      if (res.status === 403) { var e = new Error('forbidden'); e.forbidden = true; throw e; }
+      if (res.status === 403) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          var e = new Error('forbidden'); e.forbidden = true; e.code = body && body.code; throw e;
+        });
+      }
       if (!res.ok) { throw new Error('HTTP ' + res.status); }
       return res.json();
     }).then(function (data) {
@@ -445,13 +456,21 @@
       self.persist();
       self.pendingFocus = '[data-next]';
     }).catch(function (err) {
-      self.error = err && err.forbidden
-        ? 'Your subscriber session has ended. Reload the page and use "Already a subscriber? Log in" to continue.'
-        : 'Your answer could not be checked. Please check your connection and try again.';
-      self.pendingFocus = '[data-check]';
+      if (err && err.forbidden && err.code === 'tftp_subscribers_only' && self.gateNode) {
+        self.view = 'gate';
+      } else if (err && err.forbidden) {
+        self.error = err.code === 'tftp_subscribers_only'
+          ? 'This page has been open too long to check answers. Reload the page to continue.'
+          : 'Your login has expired. Reload the page to continue.';
+        self.pendingFocus = '[data-check]';
+      } else {
+        self.error = 'Your answer could not be checked. Please check your connection and try again.';
+        self.pendingFocus = '[data-check]';
+      }
     }).then(function () {
       self.busy = false;
-      if (self.list[self.index] === q && self.view === 'question') { self.render(); }
+      if (self.view === 'gate') { self.render(); self.scrollIntoView(); }
+      else if (self.list[self.index] === q && self.view === 'question') { self.render(); }
     });
   };
 

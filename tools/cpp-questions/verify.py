@@ -21,6 +21,8 @@ Test modes (tuple: (mode, source, expected[, "-std=c++NN"])):
   assertfail libstdc++ assertions (-D_GLIBCXX_ASSERTIONS) must abort
   abort      must terminate (std::terminate), handler output must not appear
   segv       must die with SIGSEGV
+  valgrind   run under Valgrind Memcheck; its report must contain expected
+  valgrindok run under Valgrind Memcheck; it must report 0 errors
 """
 import subprocess, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -64,8 +66,13 @@ def run(mode, src, exp, std):
     if mode == 'assertfail': base.insert(2, '-D_GLIBCXX_ASSERTIONS')
     if mode == 'outndebug': base.insert(2, '-DNDEBUG')
     if mode == 'segv': base[3] = '-O0'
+    if mode in ('valgrind', 'valgrindok'): base[2:3] = ['-O0', '-g']
     r = sh(base)
     if r.returncode != 0: return False, r.stderr[:600]
+    if mode in ('valgrind', 'valgrindok'):
+        p = sh(['valgrind', '--tool=memcheck', '--error-exitcode=99', exe])
+        if mode == 'valgrind': return exp in p.stderr and p.returncode == 99, p.stderr[-400:]
+        return 'ERROR SUMMARY: 0 errors' in p.stderr and p.returncode == 0, p.stderr[-400:]
     p = sh((['setarch', '-R'] if mode == 'tsan' else []) + [exe], env=env)
     if mode in ('out', 'outndebug'): return p.stdout == exp and p.returncode == 0, repr(p.stdout) + p.stderr[:200]
     if mode in ('asan', 'asan20', 'asanret'): return exp in p.stderr, p.stderr[:300]

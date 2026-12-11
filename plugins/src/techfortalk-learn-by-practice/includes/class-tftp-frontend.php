@@ -86,7 +86,12 @@ final class TFTP_Frontend {
             'checkUrl' => rest_url(TFTP_Rest::NS . '/topics/' . $t['slug'] . '/check'),
             'indexUrl' => home_url('/' . self::PARENT_PATH . '/'),
         ];
-        if ($preview) { $config['preview'] = ['total' => count($all)]; }
+        if ($preview) {
+            $config['preview'] = ['total' => count($all)];
+        } elseif (TFTP_Access::is_gated($t)) {
+            // This visitor was let in: give the page a signed pass for its answer checks.
+            $config['grant'] = TFTP_Access::grant($t['slug']);
+        }
         // Draft previews and signed-in visitors on subscriber-only topics need cookie authentication
         // for the REST API. Published, open topics carry no nonce, so their pages stay cacheable.
         if ($t['status'] !== 'published' || (TFTP_Access::is_gated($t) && is_user_logged_in())) {
