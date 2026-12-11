@@ -387,6 +387,7 @@
       method: 'POST', headers: headers, credentials: 'same-origin',
       body: JSON.stringify({ id: q.id, choice: letter })
     }).then(function (res) {
+      if (res.status === 403) { var e = new Error('forbidden'); e.forbidden = true; throw e; }
       if (!res.ok) { throw new Error('HTTP ' + res.status); }
       return res.json();
     }).then(function (data) {
@@ -395,8 +396,10 @@
       delete self.selected[q.id];
       self.persist();
       self.pendingFocus = '[data-next]';
-    }).catch(function () {
-      self.error = 'Your answer could not be checked. Please check your connection and try again.';
+    }).catch(function (err) {
+      self.error = err && err.forbidden
+        ? 'Your subscriber session has ended. Reload the page and use "Already a subscriber? Log in" to continue.'
+        : 'Your answer could not be checked. Please check your connection and try again.';
       self.pendingFocus = '[data-check]';
     }).then(function () {
       self.busy = false;

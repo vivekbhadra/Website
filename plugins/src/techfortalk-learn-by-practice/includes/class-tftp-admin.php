@@ -160,15 +160,22 @@ final class TFTP_Admin {
         }
         if (strlen($page_url) > 500) { $errors[] = 'Page URL is too long.'; }
         $status = (isset($_POST['status']) && $_POST['status'] === 'published') ? 'published' : 'draft';
+        $access = (isset($_POST['access']) && $_POST['access'] === TFTP_Access::SUBSCRIBERS) ? TFTP_Access::SUBSCRIBERS : TFTP_Access::EVERYONE;
         $sort = isset($_POST['sort_order']) ? max(-9999, min(9999, (int) $_POST['sort_order'])) : 0;
         if ($errors) { self::flash('error', 'The topic was not saved:', $errors); self::redirect(['edit' => $id]); }
         try {
             TFTP_Store::update_topic($id, ['title' => $clean['title'], 'source' => $clean['source'],
-                'description' => $clean['description'], 'page_url' => $page_url, 'status' => $status, 'sort_order' => $sort]);
+                'description' => $clean['description'], 'page_url' => $page_url, 'status' => $status, 'access' => $access, 'sort_order' => $sort]);
         } catch (Throwable $e) {
             self::flash('error', 'The topic was not saved: ' . $e->getMessage()); self::redirect(['edit' => $id]);
         }
-        self::flash('success', 'Topic saved' . ($status === 'published' ? ' and published.' : ' as a draft.'));
+        $msg = 'Topic saved' . ($status === 'published' ? ' and published' : ' as a draft')
+             . ($access === TFTP_Access::SUBSCRIBERS ? ', free for subscribers only.' : ', open to everyone.');
+        if ($access === TFTP_Access::SUBSCRIBERS && (!TFTP_Access::jetpack_available() || !TFTP_Access::subscribe_block_available())) {
+            self::flash('warning', $msg . ' Jetpack subscriptions are not available on this site, so visitors cannot subscribe and the topic stays locked for them.');
+        } else {
+            self::flash('success', $msg);
+        }
         self::redirect(['edit' => $id]);
     }
 
@@ -220,6 +227,7 @@ final class TFTP_Admin {
         self::styles();
         echo '<h1 class="wp-heading-inline">Learn by Practice</h1><hr class="wp-header-end">';
         self::show_notice();
+        self::jetpack_warning();
         $preview = isset($_GET['preview']) ? sanitize_text_field(wp_unslash($_GET['preview'])) : '';
         $edit = isset($_GET['edit']) ? (int) $_GET['edit'] : 0;
         if ($preview !== '') {
@@ -230,6 +238,13 @@ final class TFTP_Admin {
             self::render_main();
         }
         echo '</div>';
+    }
+
+    /** Warn when a subscriber-only topic exists but Jetpack cannot check subscriptions. */
+    private static function jetpack_warning() {
+        $gated = array_filter(TFTP_Store::list_topics(false), ['TFTP_Access', 'is_gated']);
+        if (!$gated || (TFTP_Access::jetpack_available() && TFTP_Access::subscribe_block_available())) { return; }
+        echo '<div class="notice notice-warning"><p>' . esc_html(count($gated) . ' topic(s) are set to "Free subscribers only", but Jetpack subscriptions are not available on this site. Those topics stay locked for visitors until Jetpack Newsletter is active, or until you set them to "Everyone".') . '</p></div>';
     }
 
     private static function styles() { ?>
@@ -269,13 +284,14 @@ final class TFTP_Admin {
 <p>No topics yet. Upload a topic file below to create the first one.</p>
 <?php else : ?>
 <table class="widefat striped" style="max-width:1100px">
-  <thead><tr><th>Topic</th><th>Status</th><th>Questions</th><th>Easy / Medium / Hard</th><th>Page</th><th>Actions</th></tr></thead>
+  <thead><tr><th>Topic</th><th>Status</th><th>Access</th><th>Questions</th><th>Easy / Medium / Hard</th><th>Page</th><th>Actions</th></tr></thead>
   <tbody>
   <?php foreach ($topics as $t) : ?>
     <tr>
       <td><strong><a href="<?php echo esc_url(self::url(['edit' => $t['id']])); ?>"><?php echo esc_html($t['title']); ?></a></strong>
           <br><span class="tftp-ids"><?php echo esc_html($t['slug']); ?><?php echo $t['source'] !== '' ? ' &middot; ' . esc_html($t['source']) : ''; ?></span></td>
       <td><?php echo self::status_badge($t['status']); ?></td>
+      <td><?php echo TFTP_Access::is_gated($t) ? 'Free subscribers only' : 'Everyone'; ?></td>
       <td><?php echo (int) $t['total']; ?></td>
       <td><?php echo (int) $t['easy'] . ' / ' . (int) $t['medium'] . ' / ' . (int) $t['hard']; ?></td>
       <td><a href="<?php echo esc_url(TFTP_Frontend::topic_url($t)); ?>" target="_blank" rel="noopener">View</a></td>
@@ -444,6 +460,15 @@ final class TFTP_Admin {
                 <option value="draft" <?php selected($t['status'], 'draft'); ?>>Draft (administrators only)</option>
                 <option value="published" <?php selected($t['status'], 'published'); ?>>Published</option>
               </select></td></tr>
+      <tr><th scope="row"><label for="tftp-access">Access</label></th>
+          <td><select id="tftp-access" name="access">
+                <option value="everyone" <?php selected(TFTP_Access::is_gated($t), false); ?>>Everyone</option>
+                <option value="subscribers" <?php selected(TFTP_Access::is_gated($t), true); ?>>Free subscribers only</option>
+              </select>
+              <p class="description">With "Free subscribers only", visitors see the topic description and your Jetpack subscribe form, and the questions unlock once they are subscribed. Administrators always see the questions.
+              <?php if (!TFTP_Access::jetpack_available() || !TFTP_Access::subscribe_block_available()) : ?>
+              <br><strong>Jetpack subscriptions are not available on this site, so this option would lock the topic for every visitor.</strong>
+              <?php endif; ?></p></td></tr>
       <tr><th scope="row"><label for="tftp-sort">Order</label></th>
           <td><input type="number" class="small-text" id="tftp-sort" name="sort_order" min="-9999" max="9999" value="<?php echo (int) $t['sort_order']; ?>">
               <p class="description">Lower numbers appear first in the topic index.</p></td></tr>

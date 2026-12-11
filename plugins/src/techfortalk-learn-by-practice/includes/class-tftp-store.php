@@ -26,6 +26,7 @@ final class TFTP_Store {
             description text NOT NULL,
             page_url varchar(255) NOT NULL DEFAULT '',
             status varchar(20) NOT NULL DEFAULT 'draft',
+            access varchar(20) NOT NULL DEFAULT 'everyone',
             sort_order int(11) NOT NULL DEFAULT 0,
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
@@ -107,7 +108,7 @@ final class TFTP_Store {
 
     public static function update_topic($id, array $fields) {
         global $wpdb;
-        $allowed = array_intersect_key($fields, array_flip(['title', 'source', 'description', 'page_url', 'status', 'sort_order']));
+        $allowed = array_intersect_key($fields, array_flip(['title', 'source', 'description', 'page_url', 'status', 'access', 'sort_order']));
         $allowed['updated_at'] = self::now();
         self::check($wpdb->update(self::topics_table(), $allowed, ['id' => (int) $id]));
     }
