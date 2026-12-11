@@ -328,3 +328,9 @@
 .tftp-gate-form { text-align: left; }
 .tftp-gate-form .wp-block-jetpack-subscriber-login { margin-top: 10px; text-align: center; font-size: 0.88rem; }
 .tftp-index .tftp-card-free { align-self: flex-start; padding: 1px 8px; border-radius: 999px; background: #E5F6EE; color: #0F7B4B; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em; }
+
+/* Free preview of a subscriber-only topic */
+.tftp [data-tftp-gate][hidden] { display: none !important; }
+.tftp .tftp-preview-note { flex-basis: 100%; margin: 0; padding: 8px 12px; border-radius: 8px; background: #E5F6EE; color: #0F5F3B; font-size: 0.9rem; line-height: 1.45; }
+.tftp .tftp-gate-view .tftp-gate { margin: 0 auto 16px; }
+.tftp .tftp-gate-view .tftp-nav { justify-content: center; }

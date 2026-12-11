@@ -67,6 +67,47 @@ final class TFTP_Access {
         return $result;
     }
 
+    /** How many questions a visitor who is not subscribed can try, by difficulty, in the order shown. */
+    const PREVIEW = ['Easy' => 2, 'Medium' => 2, 'Hard' => 1];
+
+    /**
+     * The free sample of a subscriber-only topic: the first questions of each
+     * difficulty in bank order (see PREVIEW), shown easiest first. If a level
+     * has too few questions, the rest are filled from the other levels, so the
+     * sample always has PREVIEW's total size (or the whole topic, if smaller).
+     * The choice is deterministic, so the page and the REST API agree on it.
+     */
+    public static function preview_questions(array $questions) {
+        $questions = array_values($questions);
+        $want = array_sum(self::PREVIEW);
+        $taken = [];
+        foreach (self::PREVIEW as $level => $n) {
+            foreach ($questions as $i => $q) {
+                if ($n <= 0) { break; }
+                if ($q['difficulty'] === $level && !isset($taken[$i])) { $taken[$i] = true; $n--; }
+            }
+        }
+        foreach ($questions as $i => $q) {
+            if (count($taken) >= $want) { break; }
+            $taken[$i] = true;
+        }
+        // Easiest first; within a level, bank order (the index breaks ties, since usort is not stable before PHP 8).
+        $rank = array_flip(array_keys(self::PREVIEW));
+        $keys = array_keys($taken);
+        usort($keys, function ($a, $b) use ($rank, $questions) {
+            $ra = isset($rank[$questions[$a]['difficulty']]) ? $rank[$questions[$a]['difficulty']] : 99;
+            $rb = isset($rank[$questions[$b]['difficulty']]) ? $rank[$questions[$b]['difficulty']] : 99;
+            return $ra !== $rb ? $ra - $rb : $a - $b;
+        });
+        return array_map(function ($i) use ($questions) { return $questions[$i]; }, $keys);
+    }
+
+    /** Whether a question is part of the free sample of its topic. */
+    public static function in_preview(array $questions, $id) {
+        foreach (self::preview_questions($questions) as $q) { if ($q['id'] === $id) { return true; } }
+        return false;
+    }
+
     /** Whether the current visitor may see and answer this topic's questions. */
     public static function can_practise(array $topic) {
         if (!self::is_gated($topic)) { return true; }

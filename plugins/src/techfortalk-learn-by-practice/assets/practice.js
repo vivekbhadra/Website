@@ -66,6 +66,9 @@
     var self = this;
     this.all.forEach(function (q) { self.byId[q.id] = q; });
     this.store = Store(config.topic.slug);
+    // Free preview of a subscriber-only topic: a few questions, then the subscribe panel.
+    this.preview = config.preview && config.preview.total > this.all.length ? config.preview : null;
+    this.gateNode = this.preview ? root.querySelector('[data-tftp-gate]') : null;
     // Forget answers to questions that no longer exist.
     Object.keys(this.store.data.answers).forEach(function (id) { if (!self.byId[id]) { delete self.store.data.answers[id]; } });
     this.level = 'All';
@@ -93,7 +96,7 @@
       if (self.section && q.section !== self.section) { return false; }
       return true;
     });
-    if (restore) {
+    if (restore && !this.preview) {
       var pos = this.store.data.pos | 0;
       this.index = pos >= 0 && pos < this.list.length ? pos : 0;
     } else {
@@ -121,6 +124,8 @@
     this.body.appendChild(this.renderToolbar());
     if (this.view === 'summary') {
       this.body.appendChild(this.renderSummary());
+    } else if (this.view === 'gate') {
+      this.body.appendChild(this.renderGate());
     } else if (!this.list.length) {
       var empty = el('div', 'tftp-card-q');
       empty.appendChild(el('p', null, 'No questions match this filter.'));
@@ -136,6 +141,12 @@
 
   App.prototype.renderToolbar = function () {
     var self = this, bar = el('div', 'tftp-toolbar');
+    if (this.preview) {
+      bar.appendChild(el('p', 'tftp-preview-note', 'Free preview: ' + this.all.length + ' of ' + this.preview.total +
+        ' questions. Subscribe for free to unlock the rest.'));
+      bar.appendChild(this.renderProgress());
+      return bar;
+    }
     var chips = el('div', 'tftp-chips');
     chips.setAttribute('role', 'group');
     chips.setAttribute('aria-label', 'Difficulty');
@@ -169,7 +180,11 @@
       });
       bar.appendChild(sel);
     }
+    bar.appendChild(this.renderProgress());
+    return bar;
+  };
 
+  App.prototype.renderProgress = function () {
     var c = this.counts();
     var prog = el('div', 'tftp-progress');
     var label = el('div', 'tftp-progress-label');
@@ -187,8 +202,30 @@
     bad.style.width = (c.total ? 100 * (c.answered - c.correct) / c.total : 0) + '%';
     track.appendChild(ok); track.appendChild(bad);
     prog.appendChild(track);
-    bar.appendChild(prog);
-    return bar;
+    return prog;
+  };
+
+  /* The subscribe panel shown after the free questions. The panel itself comes from the page (Jetpack's form). */
+  App.prototype.renderGate = function () {
+    var self = this, box = el('div', 'tftp-card-q tftp-gate-view');
+    if (this.gateNode) {
+      this.gateNode.hidden = false;
+      box.appendChild(this.gateNode);
+    }
+    var nav = el('div', 'tftp-nav'), g = el('div', 'tftp-nav-group');
+    g.appendChild(button('tftp-btn', 'Back to the free questions', function () {
+      self.view = 'question'; self.pendingFocus = '.tftp-option'; self.render();
+    }));
+    g.appendChild(button('tftp-btn', 'Your results', function () { self.showSummary(); }));
+    nav.appendChild(g);
+    box.appendChild(nav);
+    return box;
+  };
+
+  App.prototype.showGate = function () {
+    this.view = 'gate';
+    this.render();
+    this.scrollIntoView();
   };
 
   App.prototype.renderQuestion = function () {
@@ -259,8 +296,10 @@
       left.appendChild(check);
     }
     var last = this.index === this.list.length - 1;
-    var next = button('tftp-btn' + (a ? ' tftp-primary' : ''), last ? 'See results' : (a ? 'Next question' : 'Skip'), function () {
-      if (last) { self.showSummary(); } else { self.go(1); }
+    var toGate = last && this.preview && !this.only;
+    var nextLabel = toGate ? (a ? 'Continue' : 'Skip') : last ? 'See results' : (a ? 'Next question' : 'Skip');
+    var next = button('tftp-btn' + (a ? ' tftp-primary' : ''), nextLabel, function () {
+      if (toGate) { self.showGate(); } else if (last) { self.showSummary(); } else { self.go(1); }
     });
     next.setAttribute('data-next', '1');
     left.appendChild(next);
@@ -281,9 +320,14 @@
     var c = this.counts();
     box.appendChild(el('h3', null, 'Your results'));
     box.appendChild(el('p', 'tftp-score', c.correct + ' / ' + c.answered));
-    box.appendChild(el('p', null, c.answered === c.total
-      ? 'You have answered every question in this topic.'
-      : 'You have answered ' + c.answered + ' of ' + c.total + ' questions. Your progress is saved in this browser.'));
+    if (this.preview) {
+      box.appendChild(el('p', null, 'You have answered ' + c.answered + ' of the ' + c.total + ' free questions. ' +
+        'Subscribe for free to unlock all ' + this.preview.total + ' questions in this topic.'));
+    } else {
+      box.appendChild(el('p', null, c.answered === c.total
+        ? 'You have answered every question in this topic.'
+        : 'You have answered ' + c.answered + ' of ' + c.total + ' questions. Your progress is saved in this browser.'));
+    }
     var table = el('table'), thead = el('thead'), tr = el('tr');
     ['Difficulty', 'Answered', 'Correct'].forEach(function (h) { var th = el('th', null, h); th.scope = 'col'; tr.appendChild(th); });
     thead.appendChild(tr); table.appendChild(thead);
@@ -303,15 +347,18 @@
     var wrong = {}, nWrong = 0, ans = this.answers();
     Object.keys(ans).forEach(function (id) { if (!ans[id].correct) { wrong[id] = true; nWrong++; } });
     var nav = el('div', 'tftp-nav'), g = el('div', 'tftp-nav-group');
+    if (this.preview) {
+      g.appendChild(button('tftp-btn tftp-primary', 'Unlock all ' + this.preview.total + ' questions', function () { self.showGate(); }));
+    }
     if (nWrong) {
-      g.appendChild(button('tftp-btn tftp-primary', 'Retry the ' + nWrong + ' I got wrong', function () {
+      g.appendChild(button('tftp-btn' + (this.preview ? '' : ' tftp-primary'), 'Retry the ' + nWrong + ' I got wrong', function () {
         Object.keys(wrong).forEach(function (id) { delete ans[id]; });
         self.only = wrong; self.level = 'All'; self.section = ''; self.view = 'question';
         self.applyFilter(false); self.persist(); self.pendingFocus = '.tftp-option'; self.render();
       }));
     }
     if (c.answered < c.total) {
-      g.appendChild(button('tftp-btn' + (nWrong ? '' : ' tftp-primary'), 'Continue', function () {
+      g.appendChild(button('tftp-btn' + (nWrong || this.preview ? '' : ' tftp-primary'), 'Continue', function () {
         self.only = null; self.level = 'All'; self.section = ''; self.view = 'question';
         self.applyFilter(false); self.persist(); self.render();
       }));
@@ -332,7 +379,8 @@
   };
 
   App.prototype.persist = function () {
-    this.store.data.pos = this.only ? 0 : this.index;
+    // In the preview the list is only the free sample, so its positions mean nothing once subscribed.
+    if (!this.preview) { this.store.data.pos = this.only ? 0 : this.index; }
     this.store.save();
   };
 

@@ -465,7 +465,7 @@ final class TFTP_Admin {
                 <option value="everyone" <?php selected(TFTP_Access::is_gated($t), false); ?>>Everyone</option>
                 <option value="subscribers" <?php selected(TFTP_Access::is_gated($t), true); ?>>Free subscribers only</option>
               </select>
-              <p class="description">With "Free subscribers only", visitors see the topic description and your Jetpack subscribe form, and the questions unlock once they are subscribed. Administrators always see the questions.
+              <p class="description">With "Free subscribers only", visitors can try 5 free questions (2 easy, 2 medium and 1 hard), then see your Jetpack subscribe form. The rest unlock once they are subscribed. Administrators always see every question.
               <?php if (!TFTP_Access::jetpack_available() || !TFTP_Access::subscribe_block_available()) : ?>
               <br><strong>Jetpack subscriptions are not available on this site, so this option would lock the topic for every visitor.</strong>
               <?php endif; ?></p></td></tr>

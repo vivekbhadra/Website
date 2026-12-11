@@ -9,8 +9,10 @@ if (!defined('ABSPATH')) { exit; }
  *   POST /topics/<slug>/check     {"id": "...", "choice": "A".."D"}  ->  {correct, key, solution}
  *
  * Draft topics are visible only to administrators (cookie auth with the
- * X-WP-Nonce header), so they can be previewed before publishing. Topics set
- * to "Free subscribers only" answer 403 to visitors who are not subscribers.
+ * X-WP-Nonce header), so they can be previewed before publishing. On topics
+ * set to "Free subscribers only", visitors who are not subscribers receive only
+ * the free sample (TFTP_Access::preview_questions) and may check only those
+ * questions; anything else answers 403.
  */
 final class TFTP_Rest {
     const NS = 'tft-practice/v1';
@@ -76,18 +78,27 @@ final class TFTP_Rest {
     public static function topic(WP_REST_Request $req) {
         $t = self::visible_topic($req['slug']);
         if (!$t) { return new WP_Error('tftp_not_found', 'Topic not found.', ['status' => 404]); }
-        if (!TFTP_Access::can_practise($t)) { return self::subscribers_only_error(); }
-        $questions = array_map([__CLASS__, 'public_question'], array_values(TFTP_Store::get_questions((int) $t['id'])));
-        $response = rest_ensure_response(['topic' => self::public_topic($t), 'questions' => $questions]);
+        $all = array_values(TFTP_Store::get_questions((int) $t['id']));
+        $data = ['topic' => self::public_topic($t)];
+        if (TFTP_Access::can_practise($t)) {
+            $data['questions'] = array_map([__CLASS__, 'public_question'], $all);
+        } else {
+            $data['questions'] = array_map([__CLASS__, 'public_question'], TFTP_Access::preview_questions($all));
+            $data['preview'] = ['total' => count($all)];
+        }
+        $response = rest_ensure_response($data);
         return TFTP_Access::is_gated($t) ? self::no_store($response) : $response;
     }
 
     public static function check(WP_REST_Request $req) {
         $t = self::visible_topic($req['slug']);
         if (!$t) { return new WP_Error('tftp_not_found', 'Topic not found.', ['status' => 404]); }
-        if (!TFTP_Access::can_practise($t)) { return self::subscribers_only_error(); }
         $q = TFTP_Store::get_question((int) $t['id'], $req['id']);
         if (!$q) { return new WP_Error('tftp_not_found', 'Question not found.', ['status' => 404]); }
+        if (!TFTP_Access::can_practise($t)
+            && !TFTP_Access::in_preview(TFTP_Store::get_questions((int) $t['id']), $q['id'])) {
+            return self::subscribers_only_error();
+        }
         $response = rest_ensure_response(['id' => $q['id'], 'correct' => $req['choice'] === $q['key'],
                                           'key' => $q['key'], 'solution' => $q['solution']]);
         return self::no_store($response);

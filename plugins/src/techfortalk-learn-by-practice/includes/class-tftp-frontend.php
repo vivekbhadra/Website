@@ -73,11 +73,10 @@ final class TFTP_Frontend {
         if (!$all) {
             return $admin ? self::notice('Learn by Practice: the topic "' . $t['title'] . '" has no questions yet.') : '';
         }
-        if (!TFTP_Access::can_practise($t)) {
-            wp_enqueue_style('tftp-practice');
-            return self::gate($t, $all);
-        }
-        $questions = array_map(['TFTP_Rest', 'public_question'], array_values($all));
+        // Visitors who may not practise a subscriber-only topic get the free sample and the subscribe panel.
+        $preview = !TFTP_Access::can_practise($t);
+        $shown = $preview ? TFTP_Access::preview_questions($all) : array_values($all);
+        $questions = array_map(['TFTP_Rest', 'public_question'], $shown);
 
         wp_enqueue_style('tftp-practice');
         wp_enqueue_script('tftp-practice');
@@ -87,6 +86,7 @@ final class TFTP_Frontend {
             'checkUrl' => rest_url(TFTP_Rest::NS . '/topics/' . $t['slug'] . '/check'),
             'indexUrl' => home_url('/' . self::PARENT_PATH . '/'),
         ];
+        if ($preview) { $config['preview'] = ['total' => count($all)]; }
         // Draft previews and signed-in visitors on subscriber-only topics need cookie authentication
         // for the REST API. Published, open topics carry no nonce, so their pages stay cacheable.
         if ($t['status'] !== 'published' || (TFTP_Access::is_gated($t) && is_user_logged_in())) {
@@ -95,22 +95,24 @@ final class TFTP_Frontend {
         $json = wp_json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
 
         $counts = ['Easy' => 0, 'Medium' => 0, 'Hard' => 0];
-        foreach ($questions as $q) { $counts[$q['difficulty']]++; }
+        foreach ($all as $q) { if (isset($counts[$q['difficulty']])) { $counts[$q['difficulty']]++; } }
 
         ob_start(); ?>
 <div class="tftp tftp-app" data-tftp-app>
   <?php if ($t['status'] !== 'published') : ?>
   <p class="tftp-draft">Draft preview: only administrators can see this topic. Publish it on the Learn by Practice admin page.</p>
   <?php elseif (TFTP_Access::is_gated($t) && $admin && !TFTP_Access::visitor_is_subscriber()) : ?>
-  <p class="tftp-draft">Administrator view: visitors must be subscribed to see these questions.</p>
+  <p class="tftp-draft">Administrator view: visitors can try <?php echo (int) min(array_sum(TFTP_Access::PREVIEW), count($all)); ?> free questions, then must subscribe to see the rest.</p>
   <?php endif; ?>
   <header class="tftp-hero">
     <p class="tftp-kicker">Learn by Practice<?php echo $t['source'] !== '' ? ' &middot; ' . esc_html($t['source']) : ''; ?></p>
     <h2 class="tftp-title"><?php echo esc_html($t['title']); ?></h2>
     <?php if ($t['description'] !== '') : ?><p class="tftp-desc"><?php echo esc_html($t['description']); ?></p><?php endif; ?>
     <p class="tftp-meta"><?php echo esc_html(sprintf('%d questions: %d easy, %d medium, %d hard',
-        count($questions), $counts['Easy'], $counts['Medium'], $counts['Hard'])); ?></p>
+        count($all), $counts['Easy'], $counts['Medium'], $counts['Hard'])); ?></p>
   </header>
+  <?php if ($preview) { echo self::gate_panel(count($all), count($shown)); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts and Jetpack's blocks
+  } ?>
   <noscript><p class="tftp-noscript">Please enable JavaScript to answer the practice questions.</p></noscript>
   <script type="application/json" class="tftp-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON with HEX_TAG ?></script>
 </div>
@@ -118,32 +120,26 @@ final class TFTP_Frontend {
         return ob_get_clean();
     }
 
-    /** What a visitor who is not subscribed sees on a subscriber-only topic. */
-    private static function gate(array $t, array $questions) {
-        $counts = ['Easy' => 0, 'Medium' => 0, 'Hard' => 0];
-        foreach ($questions as $q) { if (isset($counts[$q['difficulty']])) { $counts[$q['difficulty']]++; } }
+    /**
+     * The subscribe panel for visitors who are not subscribed. It is part of
+     * the page from the start (hidden), so Jetpack's form scripts set it up
+     * normally; practice.js shows it after the free questions.
+     */
+    private static function gate_panel($total, $free) {
         $form = TFTP_Access::subscribe_form_html();
+        $more = max(0, $total - $free);
         ob_start(); ?>
-<div class="tftp tftp-app tftp-gated">
-  <header class="tftp-hero">
-    <p class="tftp-kicker">Learn by Practice<?php echo $t['source'] !== '' ? ' &middot; ' . esc_html($t['source']) : ''; ?></p>
-    <h2 class="tftp-title"><?php echo esc_html($t['title']); ?></h2>
-    <?php if ($t['description'] !== '') : ?><p class="tftp-desc"><?php echo esc_html($t['description']); ?></p><?php endif; ?>
-    <p class="tftp-meta"><?php echo esc_html(sprintf('%d questions: %d easy, %d medium, %d hard',
-        count($questions), $counts['Easy'], $counts['Medium'], $counts['Hard'])); ?></p>
-  </header>
-  <div class="tftp-body">
-    <div class="tftp-gate">
-      <p class="tftp-gate-badge">Free for subscribers</p>
-      <h3 class="tftp-gate-title">Subscribe for free to start practising</h3>
-      <p class="tftp-gate-text">Enter your email address to unlock all <?php echo (int) count($questions); ?> questions in this topic, with an explanation after every answer. It is free, and you can unsubscribe at any time.</p>
-      <?php if ($form !== '') : ?>
-      <div class="tftp-gate-form"><?php echo $form; // phpcs:ignore WordPress.Security.EscapeOutput -- rendered by Jetpack's own blocks ?></div>
-      <?php else : ?>
-      <p class="tftp-gate-text"><strong>Subscriptions are not available right now. Please try again later.</strong></p>
-      <?php endif; ?>
-    </div>
-  </div>
+<div class="tftp-gate" data-tftp-gate hidden>
+  <p class="tftp-gate-badge">Free for subscribers</p>
+  <h3 class="tftp-gate-title"><?php echo esc_html(sprintf('Subscribe for free to unlock all %d questions', $total)); ?></h3>
+  <p class="tftp-gate-text"><?php echo esc_html(sprintf(
+      'You have seen the %d free questions. Subscribers get the other %d as well, each with an explanation after the answer. It is free, and you can unsubscribe at any time.',
+      $free, $more)); ?></p>
+  <?php if ($form !== '') : ?>
+  <div class="tftp-gate-form"><?php echo $form; // phpcs:ignore WordPress.Security.EscapeOutput -- rendered by Jetpack's own blocks ?></div>
+  <?php else : ?>
+  <p class="tftp-gate-text"><strong>Subscriptions are not available right now. Please try again later.</strong></p>
+  <?php endif; ?>
 </div>
 <?php
         return ob_get_clean();
