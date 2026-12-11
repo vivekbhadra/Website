@@ -1,0 +1,8 @@
+{
+  "slug": "arrays-strings-and-stl-vectors",
+  "title": "Arrays, Strings, and STL Vectors",
+  "source": "",
+  "description": "Practise C-style arrays and strings, string literals, std::array, std::string and std::vector, including bounds errors and reviewing AI-generated code.",
+  "id_prefix": "asv",
+  "sections": ["Memory layout", "Array initialisation", "C-style arrays", "C-style strings", "String literals", "std::array", "std::string", "std::vector", "Size and capacity", "Bounds errors", "AI-assisted coding"]
+}

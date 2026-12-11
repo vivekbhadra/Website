@@ -116,3 +116,31 @@ bump the version in both the plugin header and `VERSION`, zip the
 `plugins/techfortalk-daily-cpp-stepped-vX.Y.Z.zip`, and have the user upload it
 with "Replace current with uploaded". The plugin then merges new questions on
 the next admin page load and skips ones it already has.
+
+## Learn by Practice (book chapter question sets)
+
+Topic-based practice sets built from the author's book chapters (`chapters/`),
+served by the `techfortalk-learn-by-practice` plugin (source in
+`plugins/src/techfortalk-learn-by-practice/`, zip in `plugins/`).
+
+- One topic per chapter; the topic title is the chapter title. Sources live in
+  `tools/cpp-questions/batches/practice-<name>/` with a `topic.json` (slug,
+  title, source, description, id_prefix, sections in chapter order) and
+  `qs*.py` files using the same `q(...)` call, with difficulty `Easy`,
+  `Medium` or `Hard`.
+- Interview style: every question must be answerable by someone who has read
+  the chapter. Test the concept, not the chapter's exact example, and do not
+  rely on material from later chapters. Mix code and concept questions.
+- Published content must not mention the book or chapters: no chapter
+  numbers in `source` (leave it empty), prompts or solutions. Each set is
+  presented simply as a topic.
+- Some chapter examples are deliberately wrong to make a point. Do not report
+  those as mistakes; report only genuine slips to the author, separately.
+- Use British spelling to match the book. All other rules above (accuracy,
+  testing, ASCII, option lengths, blind review) apply unchanged.
+- Build with
+  `python3 -I tools/cpp-questions/build.py --practice <batch_dir> plugins/practice/<slug>.json`
+  (needs a multiple of 4 questions), then run the same verify and blind
+  review steps. Delete the `.blind.json` afterwards.
+- Upload on the plugin's "Learn by Practice" admin page. Use "Add and update"
+  to correct existing questions and "Add new only" for extra questions.

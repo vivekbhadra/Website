@@ -1,6 +1,7 @@
 """Build the upload JSON from a batch and run the format checks.
 
 Usage: python3 -I build.py <batch_dir> <first_id_number> <out.json>
+       python3 -I build.py --practice <batch_dir> <out.json>   (Learn by Practice topic file)
 Example: python3 -I build.py batches/0181-0240 181 ../../plugins/questions/cpp-questions-tft-0181-0240.json
 
 Checks: exactly 4 distinct options, plain ASCII only, PHP field limits, no ID
@@ -25,7 +26,52 @@ def existing():
                 if n.endswith('data/questions.json'): qs += json.loads(zf.read(n))
     return qs
 
+def check_text(r, errors, limits):
+    for f, m in limits.items():
+        if f in r and len(r[f].encode()) > m: errors.append(f"{r['id']}: {f} too long")
+    for f, v in r.items():
+        for s in (v if isinstance(v, list) else [v]):
+            bad = sorted({c for c in s if not (32 <= ord(c) < 127 or c == '\n')})
+            if bad: errors.append(f"{r['id']}: non-ASCII/control chars in {f}: {bad!r}")
+    if len(r['options']) != 4 or len(set(r['options'])) != 4: errors.append(f"{r['id']}: need 4 distinct options")
+
+def report(out, field):
+    n = len(out)
+    longest = sum(1 for r in out if max(range(4), key=lambda i: len(r['options'][i])) == 'ABCD'.index(r['key']))
+    print('keys:', dict(collections.Counter(r['key'] for r in out)))
+    print('difficulty:', dict(collections.Counter(r['difficulty'] for r in out)))
+    print(field + ':', dict(collections.Counter(r[field] for r in out)))
+    print(f'correct option is the longest in {longest} of {n} (chance is about {n // 4})')
+    if longest > n * 0.35: print('WARNING: answer guessable by length; rebalance option lengths')
+
+def practice(batch, out_path):
+    """Practice topic file: chapter order, Easy/Medium/Hard, own ID prefix."""
+    meta = json.load(open(os.path.join(batch, 'topic.json')))
+    Q = load(batch); n = len(Q)
+    assert n % 4 == 0, f'{n} questions: use a multiple of 4 so answer letters balance'
+    order = sorted(Q, key=lambda x: meta['sections'].index(x['category']))   # stable: keeps authoring order within a section
+    rng = random.Random(meta['slug'])
+    keys = list('ABCD') * (n // 4); rng.shuffle(keys)
+    out, errors = [], []
+    for i, (x, k) in enumerate(zip(order, keys)):
+        if x['difficulty'] not in ('Easy', 'Medium', 'Hard'): errors.append(f"{x['prompt'][:40]}: bad difficulty")
+        opts = [o.strip() for o in x['wrong']]; opts.insert('ABCD'.index(k), x['correct'].strip())
+        r = {'id': f"{meta['id_prefix']}-{i + 1:03d}", 'section': x['category'], 'difficulty': x['difficulty'],
+             'standard': x['standard'], 'prompt': x['prompt'].strip(), 'code': x['code'].strip(),
+             'options': opts, 'key': k, 'solution': x['solution'].strip()}
+        check_text(r, errors, dict(id=40, section=80, standard=40, prompt=4000, code=12000, solution=6000))
+        out.append(r)
+    if errors: sys.exit('\n'.join(errors))
+    report(out, 'section')
+    topic = {k: meta[k] for k in ('slug', 'title', 'source', 'description')}
+    json.dump({'format': 'tft-practice-topic/1', 'topic': topic, 'questions': out}, open(out_path, 'w'), indent=2)
+    json.dump([{k: r[k] for k in ('id', 'standard', 'prompt', 'code', 'options')} for r in out],
+              open(out_path[:-5] + '.blind.json', 'w'), indent=2)
+    print('wrote', out_path)
+
 def main():
+    if sys.argv[1] == '--practice':
+        return practice(sys.argv[2], sys.argv[3])
     batch, first, out_path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
     Q = load(batch); n = len(Q)
     assert n % 20 == 0, f'{n} questions: use a multiple of 20 so keys balance and days are full'

@@ -1,0 +1,82 @@
+<?php
+if (!defined('ABSPATH')) { exit; }
+
+/**
+ * Public REST API, namespace tft-practice/v1.
+ *
+ *   GET  /topics                  published topics with question counts
+ *   GET  /topics/<slug>           a topic and its questions, without keys or solutions
+ *   POST /topics/<slug>/check     {"id": "...", "choice": "A".."D"}  ->  {correct, key, solution}
+ *
+ * Draft topics are visible only to administrators (cookie auth with the
+ * X-WP-Nonce header), so they can be previewed before publishing.
+ */
+final class TFTP_Rest {
+    const NS = 'tft-practice/v1';
+    const SLUG = '(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)';
+
+    public static function register() {
+        register_rest_route(self::NS, '/topics', [
+            'methods' => 'GET', 'callback' => [__CLASS__, 'topics'], 'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::NS, '/topics/' . self::SLUG, [
+            'methods' => 'GET', 'callback' => [__CLASS__, 'topic'], 'permission_callback' => '__return_true',
+        ]);
+        register_rest_route(self::NS, '/topics/' . self::SLUG . '/check', [
+            'methods' => 'POST', 'callback' => [__CLASS__, 'check'], 'permission_callback' => '__return_true',
+            'args' => [
+                'id' => ['required' => true, 'type' => 'string', 'validate_callback' => function ($v) {
+                    return is_string($v) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/D', $v) === 1;
+                }],
+                'choice' => ['required' => true, 'type' => 'string', 'enum' => ['A', 'B', 'C', 'D']],
+            ],
+        ]);
+    }
+
+    /** The topic if the current user may see it, else null. */
+    public static function visible_topic($slug) {
+        $t = TFTP_Store::get_topic($slug);
+        if (!$t) { return null; }
+        if ($t['status'] !== 'published' && !current_user_can('manage_options')) { return null; }
+        return $t;
+    }
+
+    public static function public_topic(array $t) {
+        return ['slug' => $t['slug'], 'title' => $t['title'], 'source' => $t['source'],
+                'description' => $t['description'], 'status' => $t['status']];
+    }
+
+    /** A question as sent to the browser: everything except the answer. */
+    public static function public_question(array $q) {
+        return ['id' => $q['id'], 'section' => $q['section'], 'difficulty' => $q['difficulty'],
+                'standard' => $q['standard'], 'prompt' => $q['prompt'], 'code' => $q['code'],
+                'options' => $q['options']];
+    }
+
+    public static function topics() {
+        $out = [];
+        foreach (TFTP_Store::list_topics(true) as $t) {
+            $out[] = self::public_topic($t) + ['url' => TFTP_Frontend::topic_url($t),
+                'counts' => ['total' => $t['total'], 'Easy' => $t['easy'], 'Medium' => $t['medium'], 'Hard' => $t['hard']]];
+        }
+        return rest_ensure_response($out);
+    }
+
+    public static function topic(WP_REST_Request $req) {
+        $t = self::visible_topic($req['slug']);
+        if (!$t) { return new WP_Error('tftp_not_found', 'Topic not found.', ['status' => 404]); }
+        $questions = array_map([__CLASS__, 'public_question'], array_values(TFTP_Store::get_questions((int) $t['id'])));
+        return rest_ensure_response(['topic' => self::public_topic($t), 'questions' => $questions]);
+    }
+
+    public static function check(WP_REST_Request $req) {
+        $t = self::visible_topic($req['slug']);
+        if (!$t) { return new WP_Error('tftp_not_found', 'Topic not found.', ['status' => 404]); }
+        $q = TFTP_Store::get_question((int) $t['id'], $req['id']);
+        if (!$q) { return new WP_Error('tftp_not_found', 'Question not found.', ['status' => 404]); }
+        $response = rest_ensure_response(['id' => $q['id'], 'correct' => $req['choice'] === $q['key'],
+                                          'key' => $q['key'], 'solution' => $q['solution']]);
+        $response->header('Cache-Control', 'no-store');
+        return $response;
+    }
+}

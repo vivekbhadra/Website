@@ -4,6 +4,7 @@ Test modes (tuple: (mode, source, expected[, "-std=c++NN"])):
   out        run; stdout must equal expected and exit code 0
   outndebug  as out, compiled with -DNDEBUG
   fail       must fail to compile
+  failpedantic must fail to compile with -pedantic-errors (GCC extension otherwise)
   linkfail   must fail with an undefined reference
   link2      source is a header included by two TUs; link must fail with expected text
   link2ok    as link2, but the link must succeed
@@ -33,7 +34,8 @@ def run(mode, src, exp, std):
     fl = std if std.startswith('-std') else STD.get(std, '-std=c++11')
     if mode == 'asan20' or 'ranges' in src or '<compare>' in src: fl = '-std=c++20'
     base = ['g++', fl, '-O1', '-Wall', '-pthread', f, '-o', exe]
-    if mode == 'fail':
+    if mode in ('fail', 'failpedantic'):
+        if mode == 'failpedantic': base.insert(2, '-pedantic-errors')
         r = sh(base); return r.returncode != 0, ''
     if mode == 'linkfail':
         r = sh(base); return r.returncode != 0 and 'undefined reference' in r.stderr, r.stderr[-300:]

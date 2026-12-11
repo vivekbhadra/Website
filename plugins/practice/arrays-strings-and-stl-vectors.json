@@ -1,0 +1,779 @@
+{
+  "format": "tft-practice-topic/1",
+  "topic": {
+    "slug": "arrays-strings-and-stl-vectors",
+    "title": "Arrays, Strings, and STL Vectors",
+    "source": "",
+    "description": "Practise C-style arrays and strings, string literals, std::array, std::string and std::vector, including bounds errors and reviewing AI-generated code."
+  },
+  "questions": [
+    {
+      "id": "asv-001",
+      "section": "Memory layout",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "An int array begins at address 0x2000, and int is 4 bytes on this platform. At what address does readings[3] begin?",
+      "code": "int readings[8];",
+      "options": [
+        "0x2003",
+        "0x2010",
+        "0x2004",
+        "0x200C"
+      ],
+      "key": "D",
+      "solution": "An element's address is the base address plus the index multiplied by the element size: 0x2000 + 3 * 4 = 0x200C. 0x2003 would be right only for 1-byte elements such as char, where index and byte offset coincide. 0x2010 is the address of readings[4]."
+    },
+    {
+      "id": "asv-002",
+      "section": "Memory layout",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "An interviewer asks why reading arr[i] takes the same time whether i is 0 or 999999. What is the best answer?",
+      "code": "",
+      "options": [
+        "The compiler stores every element's address in a lookup table",
+        "The elements are linked nodes, and the CPU walks them in parallel",
+        "Only char arrays are constant-time; other types must be searched",
+        "Its address is base + i * element size, so no traversal is needed"
+      ],
+      "key": "D",
+      "solution": "Array elements are stored contiguously, so the position of any element follows directly from the base address, the index and the element size. Accessing arr[999999] is a single address calculation, just like arr[0]. This direct mapping from index to offset is what makes array indexing both simple and fast."
+    },
+    {
+      "id": "asv-003",
+      "section": "Array initialisation",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "What values does retries hold?",
+      "code": "int retries[6] = {3, 1};",
+      "options": [
+        "3, 1, followed by four indeterminate values",
+        "3, 1, 0, 0, 0, 0",
+        "3, 1, 3, 1, 3, 1",
+        "None: it does not compile, because the list must have 6 values"
+      ],
+      "key": "B",
+      "solution": "When an initialiser list has fewer values than the array has elements, the remaining elements are value-initialised, which means zero for int. This holds even for a local array, because the array has an initialiser. Only an array with no initialiser at all is left with indeterminate values."
+    },
+    {
+      "id": "asv-004",
+      "section": "Array initialisation",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "How many elements does ports have?",
+      "code": "int ports[] = {80, 443, 8080, 8443};",
+      "options": [
+        "5, one extra element for a terminator",
+        "0, because no size is given",
+        "4",
+        "It does not compile without an explicit size"
+      ],
+      "key": "C",
+      "solution": "When the size is omitted, the compiler infers it from the number of initialisers, so ports has 4 elements. Only C-style strings initialised from a string literal get an extra element, the null terminator '\\0'; an int array has none."
+    },
+    {
+      "id": "asv-005",
+      "section": "Array initialisation",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "Neither array has an initialiser. What does C++ guarantee about the two values passed to print()?",
+      "code": "int g_counts[4];   // global\n\nvoid report() {\n    int local_counts[4];\n    print(g_counts[0], local_counts[0]);\n}",
+      "options": [
+        "Both are 0, because all int arrays start zero-initialised",
+        "Both are indeterminate until they are explicitly initialised",
+        "local_counts[0] is 0 in debug builds, so reading it is safe",
+        "g_counts[0] is 0; local_counts[0] has no guaranteed value"
+      ],
+      "key": "D",
+      "solution": "Arrays with static storage duration, such as globals, are zero-initialised when they have no initialiser. Local arrays have automatic storage duration and are not initialised, so their elements have no guaranteed value; reading them is undefined behaviour (from C++26, erroneous behaviour: still a bug, but no longer undefined). A local array that happens to show zeros in a test run proves nothing. Write int local_counts[4] = {}; to zero it."
+    },
+    {
+      "id": "asv-006",
+      "section": "Array initialisation",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "Which declaration gives a local array of 16 ints that all start at zero?",
+      "code": "",
+      "options": [
+        "int buffer[16];",
+        "int buffer[16] = {};",
+        "int buffer[16] = 0;",
+        "int buffer[] = {};"
+      ],
+      "key": "B",
+      "solution": "An empty brace initialiser value-initialises every element, so all 16 ints are zero. int buffer[16]; leaves a local array uninitialised. int buffer[16] = 0; does not compile, because an array needs a brace-enclosed initialiser. int buffer[] = {}; does not declare 16 elements at all: with the size omitted and no initialisers, the array would have zero elements, which standard C++ does not allow."
+    },
+    {
+      "id": "asv-007",
+      "section": "C-style arrays",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "This loop is meant to total five exam scores. What is wrong with it?",
+      "code": "int scores[5] = {70, 85, 90, 65, 80};\nint total = 0;\nfor (int i = 0; i <= 5; ++i) {\n    total += scores[i];\n}",
+      "options": [
+        "Nothing: total is 390",
+        "It reads scores[5], past the end, which is undefined behaviour",
+        "It skips scores[0], so total is 320",
+        "It does not compile, because the loop bound exceeds the array size"
+      ],
+      "key": "B",
+      "solution": "Valid indices for a 5-element array are 0 to 4, so the loop condition must be i < 5. With i <= 5 the last iteration reads scores[5], one element past the end. The compiler does not check this, and the read is undefined behaviour: it may add garbage, crash, or appear to work. Built-in arrays do not store their size, so the loop bound is entirely your responsibility."
+    },
+    {
+      "id": "asv-008",
+      "section": "C-style strings",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "How many char elements does city contain?",
+      "code": "char city[] = \"Paris\";",
+      "options": [
+        "6",
+        "5",
+        "7",
+        "It depends on the compiler"
+      ],
+      "key": "A",
+      "solution": "Initialising a char array from a string literal copies the characters and the null terminator '\\0' that the compiler appends to every string literal. \"Paris\" has 5 visible characters, so city has 6 elements, and its last element is '\\0'."
+    },
+    {
+      "id": "asv-009",
+      "section": "C-style strings",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A developer stores a four-letter product code. What is wrong with this declaration?",
+      "code": "char code[4] = \"ABCD\";",
+      "options": [
+        "Nothing: four letters need four elements",
+        "A literal cannot initialise an array of given size",
+        "code must be const char, because literals are const",
+        "code is too small: \"ABCD\" needs 5 elements, counting '\\0'"
+      ],
+      "key": "D",
+      "solution": "The string literal \"ABCD\" has 5 elements once its null terminator is counted, so a 4-element array cannot hold it, and C++ rejects the declaration (GCC reports that the initializer-string for 'char [4]' is too long). C accepts it and silently drops the terminator, which is a common source of bugs in code ported from C. Declare char code[5] = \"ABCD\";, or let the compiler size it with char code[] = \"ABCD\";. A sized array is fine when it has room for the terminator, and const is not needed because the array holds its own copy of the characters."
+    },
+    {
+      "id": "asv-010",
+      "section": "C-style strings",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "What happens when this code runs?",
+      "code": "char status[] = {'O', 'K'};\nstd::cout << status << '\\n';",
+      "options": [
+        "It prints OK",
+        "Undefined behaviour: without '\\0', printing reads past the end",
+        "It prints O, then K, on separate lines",
+        "It does not compile, because a char array needs a string literal"
+      ],
+      "key": "B",
+      "solution": "With brace initialisation you must add the null terminator yourself, so status holds only 'O' and 'K'. Printing a char array with std::cout treats it as a C-style string and reads until it finds '\\0', which here lies somewhere beyond the array. The result is undefined: extra garbage characters, a crash, or apparently correct output. Write {'O', 'K', '\\0'} or use the string literal form char status[] = \"OK\";."
+    },
+    {
+      "id": "asv-011",
+      "section": "C-style strings",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "tag is filled in element by element. Which line must be added so that tag can safely be passed to std::strlen?",
+      "code": "char tag[5];\ntag[0] = 'N';\ntag[1] = 'o';\ntag[2] = 'd';\ntag[3] = 'e';",
+      "options": [
+        "tag[5] = '\\0';",
+        "tag[3] = '\\0';",
+        "tag[4] = '\\0';",
+        "None: the compiler adds the terminator"
+      ],
+      "key": "C",
+      "solution": "Element-wise initialisation never adds a terminator, so you must write '\\0' yourself, right after the last character, at index 4. tag[5] is outside the 5-element array. tag[3] = '\\0' would overwrite the 'e'. Without a terminator, std::strlen keeps reading past the end of the array."
+    },
+    {
+      "id": "asv-012",
+      "section": "C-style strings",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "How many elements does msg have, and what does std::strlen(msg) return?",
+      "code": "char msg[32] = \"Ready\";",
+      "options": [
+        "6 elements; std::strlen returns 5",
+        "32 elements; std::strlen returns 5",
+        "32 elements; std::strlen returns 6",
+        "6 elements; std::strlen returns 6"
+      ],
+      "key": "B",
+      "solution": "The size in the declaration fixes the array at 32 elements. The literal fills the first 6 (five letters and '\\0'), and the remaining 26 are zero. std::strlen counts the characters before the first '\\0', so it returns 5, however large the buffer is. Confusing buffer size with string length is a classic bug: a buffer sized with strlen leaves no room for '\\0'."
+    },
+    {
+      "id": "asv-013",
+      "section": "C-style strings",
+      "difficulty": "Hard",
+      "standard": "C++11+",
+      "prompt": "text holds a 1 MB C-style string, and process() only reads its argument. What is the performance problem in this loop?",
+      "code": "for (std::size_t i = 0; i < std::strlen(text); ++i) {\n    process(text[i]);\n}",
+      "options": [
+        "std::strlen rescans the whole string on every iteration",
+        "std::strlen counts the terminator, so process() also receives '\\0'",
+        "The loop skips the last character of the string",
+        "std::strlen returns an int, which overflows for a 1 MB string"
+      ],
+      "key": "A",
+      "solution": "std::strlen finds the length by walking the string until it reaches '\\0', so calling it in the loop condition repeats a full scan on every iteration: about a million scans of a million characters. Compute the length once before the loop, as in std::size_t len = std::strlen(text);, or loop until text[i] == '\\0'. An optimiser can sometimes hoist the call, but only when it can prove the string does not change, so do not rely on it."
+    },
+    {
+      "id": "asv-014",
+      "section": "C-style strings",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A developer updates a status buffer later in the code. What happens?",
+      "code": "char status[16];\n// ...\nstatus = \"ONLINE\";",
+      "options": [
+        "status now holds ONLINE followed by '\\0'",
+        "It does not compile: arrays cannot be assigned",
+        "status now refers to the string literal's memory",
+        "It compiles, but status has no null terminator"
+      ],
+      "key": "B",
+      "solution": "A char array can be initialised from a string literal only in its declaration, because built-in arrays cannot be assigned. To change a C-style string later you must copy characters into it and keep the terminator, taking care not to overflow the 16-byte buffer. std::string avoids all of this: std::string status; status = \"ONLINE\"; just works."
+    },
+    {
+      "id": "asv-015",
+      "section": "C-style strings",
+      "difficulty": "Hard",
+      "standard": "C++11+",
+      "prompt": "Two configuration buffers are initialised from the same text. What is same?",
+      "code": "char expected[] = \"enabled\";\nchar actual[]   = \"enabled\";\nbool same = (&expected[0] == &actual[0]);",
+      "options": [
+        "true, because both arrays hold the same characters",
+        "false: they are two separate arrays at different addresses",
+        "true, because identical literals are stored only once",
+        "It depends on whether the compiler merges identical text"
+      ],
+      "key": "B",
+      "solution": "Each declaration creates its own array and copies the literal's characters into it, so expected and actual are two distinct objects, and the addresses of their first elements always differ: same is false. Compilers may merge identical literals, but that affects only the literals themselves, never arrays initialised from them. To compare the contents, use std::strcmp(expected, actual) == 0, or store the values in std::string, whose == compares the characters. Writing expected == actual to compare the arrays directly is deprecated in C++20 and ill-formed in C++26."
+    },
+    {
+      "id": "asv-016",
+      "section": "String literals",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "What is the type of the string literal \"Hello\"?",
+      "code": "",
+      "options": [
+        "const char[6]",
+        "const char[5]",
+        "std::string",
+        "char[6]"
+      ],
+      "key": "A",
+      "solution": "A string literal is an array of const char that includes the null terminator, so \"Hello\" has type const char[6]. It is not a std::string, although it can be used to initialise one. Its elements are const, which lets implementations place literals in read-only memory; attempting to modify one is undefined behaviour."
+    },
+    {
+      "id": "asv-017",
+      "section": "String literals",
+      "difficulty": "Hard",
+      "standard": "C++11+",
+      "prompt": "Which statement about line 1 is correct?",
+      "code": "char greeting[] = \"Hello\";\nconst char* motto = \"Hello\";\n\ngreeting[0] = 'J';   // line 1",
+      "options": [
+        "Line 1 is undefined behaviour, because greeting refers to the read-only literal",
+        "greeting is a writable copy of the literal, so line 1 is fine",
+        "Line 1 changes every \"Hello\" in the program, because literals are shared",
+        "Line 1 does not compile, because string literals are const"
+      ],
+      "key": "B",
+      "solution": "char greeting[] = \"Hello\"; creates a new 6-element array and copies the literal's characters into it, so greeting can be modified freely and now holds Jello. motto, by contrast, refers to the literal itself: motto[0] = 'J' does not compile because the characters are const, and forcing a write into a literal is undefined behaviour."
+    },
+    {
+      "id": "asv-018",
+      "section": "String literals",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "Is it safe for callers to keep using the pointer that status_text() returns?",
+      "code": "const char* status_text(int code) {\n    if (code == 0) {\n        return \"OK\";\n    }\n    return \"ERROR\";\n}",
+      "options": [
+        "No: the literal is destroyed when the function returns",
+        "Yes: string literals exist for the whole program",
+        "Only if the caller copies the text before the next call",
+        "No: each call creates a new copy that the caller must free"
+      ],
+      "key": "B",
+      "solution": "String literals have static storage duration: they exist from program start to program end, wherever they appear in the source. Returning a pointer to one is therefore safe. The same function would be broken if it returned a local char array, such as char buf[] = \"OK\"; return buf;, because the array is destroyed when the function returns."
+    },
+    {
+      "id": "asv-019",
+      "section": "String literals",
+      "difficulty": "Hard",
+      "standard": "C++11+",
+      "prompt": "What does the standard guarantee about same?",
+      "code": "const char* a = \"ready\";\nconst char* b = \"ready\";\nbool same = (a == b);",
+      "options": [
+        "It is always true, because identical literals are stored only once",
+        "Nothing: it may be true or false",
+        "It is always false, because each literal is a separate array",
+        "It is always true, because string literals have static storage duration"
+      ],
+      "key": "B",
+      "solution": "a == b compares the two pointers, not the characters. Compilers often store identical literals once, as the assembly listing in Compiler Explorer shows, which makes the result true, but the standard does not guarantee it. Static storage duration means each literal lives for the whole program; it says nothing about whether identical literals share storage. To compare text, use std::strcmp(a, b) == 0, or compare std::string objects with ==."
+    },
+    {
+      "id": "asv-020",
+      "section": "std::array",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "Compared with int ids[5], what does std::array<int, 5> ids provide?",
+      "code": "",
+      "options": [
+        "size() and bounds-checked access through at()",
+        "The ability to grow when more elements are added",
+        "Bounds checking on every [] access",
+        "Heap storage, so it can hold more elements"
+      ],
+      "key": "A",
+      "solution": "std::array keeps the fixed, compile-time size and contiguous storage of a built-in array, but adds member functions such as size() and the bounds-checked at(), plus support for iterators and standard algorithms. It cannot grow; that is what std::vector is for. Its operator[] is unchecked, just like a built-in array."
+    },
+    {
+      "id": "asv-021",
+      "section": "std::array",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "What does this code print?",
+      "code": "std::array<int, 3> limits = {10, 20, 30};\ntry {\n    std::cout << limits.at(3);\n} catch (const std::out_of_range&) {\n    std::cout << \"bad index\";\n}",
+      "options": [
+        "bad index",
+        "30",
+        "An indeterminate value",
+        "Nothing: the behaviour is undefined"
+      ],
+      "key": "A",
+      "solution": "The valid indices are 0, 1 and 2. at() checks the index at run time and throws std::out_of_range for 3, so the handler prints bad index. limits[3] would perform no check, and reading it would be undefined behaviour."
+    },
+    {
+      "id": "asv-022",
+      "section": "std::array",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "The number of channels is read from a configuration file at start-up. What happens with this declaration?",
+      "code": "int n = read_channel_count();\nstd::array<double, n> samples;",
+      "options": [
+        "It does not compile: the size must be a compile-time constant",
+        "It creates an array of n doubles, sized when the line runs",
+        "It compiles, but the size is fixed at the first value of n",
+        "It creates an empty std::array that grows to n elements"
+      ],
+      "key": "A",
+      "solution": "The size of a std::array is part of its type, so it must be a compile-time constant. A value read at run time cannot be used. When the number of elements is known only while the program runs, use std::vector<double> samples(n);, which allocates its storage dynamically."
+    },
+    {
+      "id": "asv-023",
+      "section": "std::array",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "Built with -Wall, GCC warns about this loop. Why, and what is the usual fix?",
+      "code": "std::array<int, 5> numbers = {10, 20, 30, 40, 50};\nfor (int i = 0; i < numbers.size(); ++i) {\n    std::cout << numbers[i] << ' ';\n}",
+      "options": [
+        "An int cannot be used to index a std::array; use numbers.at(i) instead",
+        "numbers.size() is only known at run time, so use the literal 5 instead",
+        "The loop reads past the end; the condition should be i <= numbers.size() - 1",
+        "Comparing int with the unsigned size() mixes signedness; use std::size_t"
+      ],
+      "key": "D",
+      "solution": "size() returns std::size_t, an unsigned type, so i < numbers.size() compares a signed int with an unsigned value, and GCC's -Wsign-compare, enabled by -Wall, flags it. Here the loop works, but mixing signed and unsigned values can give surprising results when a negative number is involved. Declaring the counter as std::size_t matches the type of size() and removes the warning."
+    },
+    {
+      "id": "asv-024",
+      "section": "std::string",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A server reads usernames of unknown length from network requests. Which type should hold each username?",
+      "code": "",
+      "options": [
+        "char name[32], because a fixed buffer is fastest",
+        "std::array<char, 32>, because it adds bounds checking",
+        "std::string, because it grows to fit the text",
+        "const char*, pointing at a string literal"
+      ],
+      "key": "C",
+      "solution": "The length is not known in advance, so any fixed-size buffer is either wasteful or too small, and copying a longer name into it overflows the buffer. std::string manages its own storage, grows as needed and keeps track of its length. std::array<char, 32> is still fixed-size; at() only reports bad indices, it does not make room for longer text."
+    },
+    {
+      "id": "asv-025",
+      "section": "std::string",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "What does id.length() return?",
+      "code": "std::string id = \"node-17\";",
+      "options": [
+        "8, including the null terminator",
+        "6",
+        "7",
+        "The capacity of the internal buffer"
+      ],
+      "key": "C",
+      "solution": "length() returns the number of characters in the string, here 7. The null terminator that std::string maintains internally is not counted, and length() is unrelated to how much memory the string has allocated. size() returns the same value as length()."
+    },
+    {
+      "id": "asv-026",
+      "section": "std::string",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "header does not contain \"charset\". What is pos, and how should the code test for that?",
+      "code": "std::string header = \"Content-Type: text/html\";\nstd::size_t pos = header.find(\"charset\");",
+      "options": [
+        "pos is 0; test pos != 0 before using it",
+        "pos is -1; test pos >= 0 before using it",
+        "pos is std::string::npos; compare it with npos",
+        "pos is an empty string; test pos.empty() first"
+      ],
+      "key": "C",
+      "solution": "find returns the index where the substring starts, or the special value std::string::npos when it is not found. Testing against 0 is wrong, because 0 is a valid match position at the start of the string. pos is an unsigned std::size_t, so it is never negative and pos >= 0 is always true. Passing npos to substr as the starting position throws std::out_of_range, and using it with operator[] is undefined behaviour."
+    },
+    {
+      "id": "asv-027",
+      "section": "std::string",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A log parser splits an ISO timestamp. What are date and time?",
+      "code": "std::string ts = \"2026-12-11T09:30\";\nstd::string date = ts.substr(0, 10);\nstd::string time = ts.substr(11, 5);",
+      "options": [
+        "date is \"2026-12-11T\" and time is \"9:30\"",
+        "date is \"2026-12-1\" and time is \"T09:3\"",
+        "date is \"2026-12-11\" and time is \"T09:3\"",
+        "date is \"2026-12-11\" and time is \"09:30\""
+      ],
+      "key": "D",
+      "solution": "substr(pos, len) returns len characters starting at index pos. Indices 0 to 9 hold 2026-12-11, index 10 is the T, and the five characters from index 11 are 09:30. The second argument is a length, not an end position, which is the most common mistake with substr."
+    },
+    {
+      "id": "asv-028",
+      "section": "std::string",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "What does url hold after the call?",
+      "code": "std::string url = \"http://example.com\";\nurl.replace(0, 4, \"https\");",
+      "options": [
+        "\"https//example.com\"",
+        "\"httpshttp://example.com\"",
+        "\"https://example.com\"",
+        "\"http://example.com\", because replace returns a new string"
+      ],
+      "key": "C",
+      "solution": "replace(pos, len, str) removes len characters starting at pos and inserts str in their place; the string grows or shrinks as needed. Here the 4 characters http are replaced by the 5 characters https, so the rest of the URL is untouched. replace modifies the string it is called on."
+    },
+    {
+      "id": "asv-029",
+      "section": "std::string",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "The program must append \"application.log\" to the directory in path. Which approach is safe?",
+      "code": "char path[16] = \"/var/log/\";",
+      "options": [
+        "Copy it into a std::string and append there",
+        "Write the extra characters into path from index 9 onwards",
+        "Write path = path + \"application.log\";",
+        "Declare a second char[16] array to hold the combined text"
+      ],
+      "key": "A",
+      "solution": "The combined text, /var/log/application.log, needs 25 characters including the terminator, so it cannot fit in a 16-byte array, and writing it into path overflows the buffer. path + \"application.log\" does not compile, because + is not defined for two character arrays. std::string allocates the space it needs, so appending cannot overflow: std::string full = path; full += \"application.log\";"
+    },
+    {
+      "id": "asv-030",
+      "section": "std::string",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "Which statement comparing char[] and std::string is correct?",
+      "code": "",
+      "options": [
+        "std::string has no null terminator, so std::cout cannot print it",
+        "A char[] grows automatically when longer text is copied into it",
+        "std::string manages its storage, so appending cannot overflow",
+        "std::string keeps its characters in read-only memory, like a literal"
+      ],
+      "key": "C",
+      "solution": "A char[] has a fixed size chosen at compile time, and the programmer must keep the text and its terminator within it. std::string allocates and resizes its storage automatically and tracks its length, which removes the most common C-string bugs: buffer overflows and missing terminators. It prints directly with std::cout, and its contents can be modified freely."
+    },
+    {
+      "id": "asv-031",
+      "section": "std::string",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A parser extracts the text after \": \" in a log line. What must the code check before calling substr?",
+      "code": "std::string line = \"ERROR: disk\";\nstd::size_t pos = line.find(':');\nstd::string rest = line.substr(pos + 2);",
+      "options": [
+        "pos != 0, since find returns 0 when nothing matches",
+        "pos >= 0, since find returns -1 when nothing matches",
+        "Nothing: substr returns \"\" for any position past the end",
+        "pos != std::string::npos, since the line may have no colon"
+      ],
+      "key": "D",
+      "solution": "find returns std::string::npos when the character is not present, so the result must be compared with npos before it is used. npos is the largest std::size_t value, so if a line has no colon, pos + 2 wraps round to 1, and substr(1) silently returns the line minus its first character instead of failing. 0 is a valid match position, and pos is unsigned, so it is never negative. A starting position greater than size() makes substr throw std::out_of_range; it does not return an empty string."
+    },
+    {
+      "id": "asv-032",
+      "section": "std::vector",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "After these calls, what are ids.size() and ids[1]?",
+      "code": "std::vector<int> ids;\nids.push_back(7);\nids.push_back(3);\nids.push_back(9);",
+      "options": [
+        "size() is 3 and ids[1] is 7",
+        "size() is 2 and ids[1] is 3",
+        "size() is 3 and ids[1] is 3",
+        "size() is 3 and ids[1] is 9"
+      ],
+      "key": "C",
+      "solution": "push_back appends each value at the end, so the vector holds 7, 3, 9 in that order, and its size is 3. Indexing starts at 0, so ids[1] is the second element, 3."
+    },
+    {
+      "id": "asv-033",
+      "section": "std::vector",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "What does lines contain after the call?",
+      "code": "std::vector<std::string> lines;\nlines.emplace_back(3, '-');",
+      "options": [
+        "One string, \"---\"",
+        "One string, \"3-\"",
+        "Two elements, 3 and '-'",
+        "Nothing: emplace_back accepts only one argument"
+      ],
+      "key": "A",
+      "solution": "emplace_back passes its arguments to the element type's constructor and builds the element directly inside the vector. std::string has a constructor taking a count and a character, so the new element is a string of three dashes. push_back(3, '-') would not compile, because push_back takes exactly one value."
+    },
+    {
+      "id": "asv-034",
+      "section": "std::vector",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "An interviewer asks how emplace_back differs from push_back. What is the best answer?",
+      "code": "",
+      "options": [
+        "emplace_back inserts at the front of the vector, and push_back at the back",
+        "push_back checks the index against size(), while emplace_back does not",
+        "emplace_back constructs in place; push_back adds an existing object",
+        "emplace_back never reallocates, so it is always faster than push_back"
+      ],
+      "key": "C",
+      "solution": "Both add an element at the end. push_back takes an object that already exists and copies or moves it into the vector, while emplace_back forwards its arguments to the element's constructor so that the element is built directly in the vector's storage, avoiding a temporary. For fundamental types such as int, there is no practical difference. Either function may reallocate when the capacity is exhausted."
+    },
+    {
+      "id": "asv-035",
+      "section": "std::vector",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "What does v contain after these operations?",
+      "code": "std::vector<int> v = {4, 8, 15, 16, 23};\nv.pop_back();\nv.erase(v.begin());\nv.erase(v.begin() + 1);",
+      "options": [
+        "8, 15",
+        "8, 16",
+        "4, 15, 16",
+        "15, 16"
+      ],
+      "key": "B",
+      "solution": "pop_back removes the last element, leaving 4, 8, 15, 16. erase(v.begin()) removes the first element, leaving 8, 15, 16. v.begin() + 1 now refers to the second element, 15, so the last erase leaves 8, 16. After each erase, the later elements move down to keep the storage contiguous."
+    },
+    {
+      "id": "asv-036",
+      "section": "std::vector",
+      "difficulty": "Hard",
+      "standard": "C++11+",
+      "prompt": "What does the standard say about the last line?",
+      "code": "std::vector<int> v = {1, 2, 3, 4};\nint& first = v[0];\nv.erase(v.begin());\nstd::cout << first;",
+      "options": [
+        "It is undefined behaviour, because erase invalidated the reference first",
+        "It prints 1, because first still refers to the erased value",
+        "It prints 2, guaranteed, because the elements moved down",
+        "It does not compile, because erase is not allowed while a reference exists"
+      ],
+      "key": "A",
+      "solution": "erase invalidates references, pointers and iterators to the erased element and to every element after it. first referred to the erased element, so using it is undefined behaviour. In practice it often prints 2, because the memory now holds the element that moved down, which makes the bug easy to miss. Read the value you need before erasing, or look the element up again afterwards."
+    },
+    {
+      "id": "asv-037",
+      "section": "std::vector",
+      "difficulty": "Hard",
+      "standard": "C++11+",
+      "prompt": "v.capacity() is 3 before the push_back call. What is wrong with this code?",
+      "code": "std::vector<int> v = {1, 2, 3};\nint& first = v[0];\nv.push_back(4);\nfirst = 10;",
+      "options": [
+        "Nothing: first still refers to v[0], so v[0] simply becomes 10",
+        "push_back throws std::length_error, because the capacity is reached",
+        "Nothing: references into a vector stay valid until it is destroyed",
+        "The reallocation invalidates first, so the write is undefined behaviour"
+      ],
+      "key": "D",
+      "solution": "When push_back needs more room than the current capacity, the vector allocates a new, larger block, moves the elements into it and frees the old block. Every reference, pointer and iterator into the old block, including first, is then invalid, and writing through it is undefined behaviour. If the final size is known, calling v.reserve() before taking references avoids the reallocation; otherwise, keep an index rather than a reference."
+    },
+    {
+      "id": "asv-038",
+      "section": "Size and capacity",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "What is wrong with this code?",
+      "code": "std::vector<int> v;\nv.reserve(100);\nv[0] = 42;",
+      "options": [
+        "Nothing: v[0] becomes 42 and v.size() becomes 1",
+        "reserve throws, because 100 is larger than the current size",
+        "size() is still 0, so v[0] does not exist: undefined behaviour",
+        "Nothing: after reserve, both v[0] and v.at(0) are valid"
+      ],
+      "key": "C",
+      "solution": "reserve only allocates memory for future elements; it does not create any, so the size stays 0. Writing v[0] accesses an element that does not exist, which is undefined behaviour, and v.at(0) would throw std::out_of_range. Add elements with push_back after reserve, or use resize(100) if you want 100 elements that you can then assign."
+    },
+    {
+      "id": "asv-039",
+      "section": "Size and capacity",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "What does v contain after these calls?",
+      "code": "std::vector<int> v = {1, 2, 3};\nv.resize(5, 9);\nv.resize(4);",
+      "options": [
+        "1, 2, 3, 9, 9",
+        "1, 2, 3, 0",
+        "9, 9, 9, 9",
+        "1, 2, 3, 9"
+      ],
+      "key": "D",
+      "solution": "resize(5, 9) grows the vector to 5 elements and gives the two new ones the value 9, so v holds 1, 2, 3, 9, 9. resize(4) then removes elements from the end until 4 remain. Existing elements are never changed by resize; only elements that are added or removed at the end are affected."
+    },
+    {
+      "id": "asv-040",
+      "section": "Size and capacity",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "After this code, what are v.size() and v.capacity()?",
+      "code": "std::vector<int> v;\nv.reserve(50);\nfor (int i = 0; i < 40; ++i) {\n    v.push_back(i);\n}\nv.resize(10);",
+      "options": [
+        "size() is 10, and capacity() shrinks to 10",
+        "size() is 40, because resize cannot remove elements",
+        "size() is 10, and capacity() is still at least 50",
+        "size() is 10, and capacity() becomes 40"
+      ],
+      "key": "C",
+      "solution": "reserve(50) gives a capacity of at least 50, and 40 push_back calls fit within it. resize(10) removes the last 30 elements, so the size is 10, but the vector keeps its allocated memory: shrinking the size does not reduce the capacity. This lets the vector grow again without reallocating."
+    },
+    {
+      "id": "asv-041",
+      "section": "Size and capacity",
+      "difficulty": "Hard",
+      "standard": "C++11+",
+      "prompt": "A loader appends one million records to a vector with push_back, without calling reserve. Which statement is accurate?",
+      "code": "",
+      "options": [
+        "It reallocates on every push_back, copying all existing elements each time",
+        "push_back fails once the initial capacity is used up, so reserve is mandatory",
+        "Capacity grows geometrically, so reallocations are rare; reserve avoids them",
+        "reserve would make every push_back bounds-checked, so it would be slower"
+      ],
+      "key": "C",
+      "solution": "When the capacity runs out, std::vector allocates a larger block, typically double the size with GCC and Clang (MSVC grows by 1.5 times), and moves the elements across. Growing geometrically means one million push_back calls cause only about 21 reallocations with libstdc++, not a million. Each reallocation still copies or moves every element, so when the final count is known, reserve(1000000) up front avoids that work entirely."
+    },
+    {
+      "id": "asv-042",
+      "section": "Bounds errors",
+      "difficulty": "Hard",
+      "standard": "C++11+",
+      "prompt": "This helper returns the most recent reading. What happens when it is called with an empty vector?",
+      "code": "int latest(const std::vector<int>& readings) {\n    return readings[readings.size() - 1];\n}",
+      "options": [
+        "size() - 1 wraps to a huge value, so the read is out of bounds",
+        "It returns 0, because operator[] on an empty vector yields 0",
+        "It throws std::out_of_range, because the vector is empty",
+        "It reads index -1, the element just before the vector's first one"
+      ],
+      "key": "A",
+      "solution": "size() returns the unsigned type std::size_t, so 0 - 1 does not give -1; it wraps around to the largest std::size_t value. operator[] performs no check, so the function reads far outside the vector, which is undefined behaviour. Check for emptiness first, for example if (readings.empty()) return a default or report an error, or use readings.back() only after that check."
+    },
+    {
+      "id": "asv-043",
+      "section": "Bounds errors",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "Which access throws std::out_of_range when i is not a valid index of the vector v?",
+      "code": "",
+      "options": [
+        "v.at(i)",
+        "v[i]",
+        "Both v[i] and v.at(i)",
+        "Neither: an invalid index always causes a segmentation fault"
+      ],
+      "key": "A",
+      "solution": "at() checks the index against size() at run time and throws std::out_of_range when it is invalid. operator[] does no check, so an invalid index is undefined behaviour, which may or may not crash. Use at() where an invalid index is possible and should be handled."
+    },
+    {
+      "id": "asv-044",
+      "section": "Bounds errors",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "A test reads data[10] from a std::array<int, 3> using operator[], and the test passes. What does that tell you?",
+      "code": "",
+      "options": [
+        "The read is safe, because the program did not crash",
+        "Nothing reliable: the read is undefined behaviour",
+        "The compiler must have checked the index and corrected it",
+        "std::array grew to make room for index 10"
+      ],
+      "key": "B",
+      "solution": "An out-of-bounds read through operator[] is undefined behaviour. The program may print garbage, crash with a segmentation fault, or run normally, and the outcome can change with the compiler, the optimisation level or unrelated code changes. A passing test hides the bug rather than proving the code correct. Use at() or check the index."
+    },
+    {
+      "id": "asv-045",
+      "section": "Bounds errors",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "A program dies with \"Segmentation fault (core dumped)\". Which tool shows you the line of code where the crash happened?",
+      "code": "",
+      "options": [
+        "Compiler Explorer (godbolt.org)",
+        "An AI assistant such as Copilot",
+        "cpp.sh",
+        "gdb, the GNU Debugger"
+      ],
+      "key": "D",
+      "solution": "A debugger such as gdb runs the program, stops at the fault and shows the call stack, including the source line, provided the program was compiled with -g. Compiler Explorer is mainly for inspecting the generated assembly and gives no call stack for a crash, cpp.sh only compiles and runs code, and an AI assistant can suggest likely causes from the source but cannot observe the crash."
+    },
+    {
+      "id": "asv-046",
+      "section": "AI-assisted coding",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "Copilot generated this function. The build fails with \"'min_element' is not a member of 'std'\". What is the cause?",
+      "code": "#include <iostream>\n#include <numeric>\n#include <vector>\n\nint smallest(const std::vector<int>& v) {\n    return *std::min_element(v.begin(), v.end());\n}",
+      "options": [
+        "std::min_element requires -std=c++20",
+        "std::min_element works only with std::array",
+        "<numeric> must be included after <vector>",
+        "The header that declares std::min_element is not included"
+      ],
+      "key": "D",
+      "solution": "The compiler reports that a std name does not exist when the header that declares it has not been included: std::min_element and std::max_element are declared in <algorithm>, while std::accumulate is in <numeric>. Generated code often compiles on one compiler only because a header happened to be included indirectly, and then fails elsewhere. Always check that every standard facility the code uses has its header included explicitly. The function also has a second bug to catch in review: for an empty vector, min_element returns v.end(), and dereferencing it is undefined behaviour."
+    },
+    {
+      "id": "asv-047",
+      "section": "AI-assisted coding",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "Which way of using AI-generated code is sound engineering practice?",
+      "code": "",
+      "options": [
+        "Read it, compile it, test it, and rewrite parts you do not yet understand",
+        "Accept it if it compiles without warnings",
+        "Prefer it over hand-written code, because it uses advanced features",
+        "Ask the assistant whether its code is correct, and use it if it says yes"
+      ],
+      "key": "A",
+      "solution": "An AI assistant is a fast way to get a first draft, but it can produce code with missing headers, unsafe access or constructs you are not ready to maintain, and it can be confidently wrong about its own output. Treat its code as you would a colleague's: read it, build and run it with tests, and refactor it to match your level and the project's standards."
+    },
+    {
+      "id": "asv-048",
+      "section": "AI-assisted coding",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "Why does it help to tell an AI assistant \"Do not use templates or iterators; use index-based loops\" while you are learning?",
+      "code": "",
+      "options": [
+        "Index-based loops always run faster than iterator-based ones",
+        "Templates and iterators are deprecated in modern C++",
+        "The assistant cannot generate correct code that uses templates",
+        "It keeps the code at a level you can verify and maintain"
+      ],
+      "key": "D",
+      "solution": "AI tools often reach for templates, iterators, lambdas and library algorithms, which are valid C++ but may be beyond what you can confidently check. Code you cannot verify is code you cannot trust. Stating constraints in the prompt produces code you can understand, test and fix yourself. Templates and iterators are not deprecated, and neither style is inherently faster."
+    }
+  ]
+}
