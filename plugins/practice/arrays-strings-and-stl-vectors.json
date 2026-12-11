@@ -40,6 +40,22 @@
       "solution": "Array elements are stored contiguously, so the position of any element follows directly from the base address, the index and the element size. Accessing arr[999999] is a single address calculation, just like arr[0]. This direct mapping from index to offset is what makes array indexing both simple and fast."
     },
     {
+      "id": "asv-049",
+      "section": "Memory layout",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "A data logger keeps 1000 samples in a C-style array of float, which is 4 bytes on this platform. For extra precision the element type is changed to double, which is 8 bytes here. How much memory does the array occupy now?",
+      "code": "double samples[1000];",
+      "options": [
+        "4000 bytes",
+        "1000 bytes",
+        "It depends on how many samples have been stored",
+        "8000 bytes"
+      ],
+      "key": "D",
+      "solution": "An array is one contiguous block whose size is the number of elements multiplied by the size of each element: 1000 x 8 = 8000 bytes, twice the 4000 bytes the float version needed. The size is fixed by the declaration, not by how many samples have been written so far. On memory-constrained devices, redo this arithmetic whenever an element type changes, because the cost scales with the array length. The C++ standard does not fix the sizes of float and double, which is why the prompt states them."
+    },
+    {
       "id": "asv-003",
       "section": "Array initialisation",
       "difficulty": "Medium",
@@ -118,6 +134,38 @@
       ],
       "key": "B",
       "solution": "Valid indices for a 5-element array are 0 to 4, so the loop condition must be i < 5. With i <= 5 the last iteration reads scores[5], one element past the end. The compiler does not check this, and the read is undefined behaviour: it may add garbage, crash, or appear to work. Built-in arrays do not store their size, so the loop bound is entirely your responsibility."
+    },
+    {
+      "id": "asv-050",
+      "section": "C-style arrays",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A firmware update enlarges a buffer from 5 to 8 channels, but only the declaration was changed. What is the effect?",
+      "code": "int levels[8] = {};   // was: int levels[5] = {};\n\nfor (int i = 0; i < 5; ++i) {\n    levels[i] = read_channel(i);\n}",
+      "options": [
+        "Channels 5 to 7 are never read and hold garbage values",
+        "The loop now writes past the end of levels",
+        "Channels 5 to 7 are never read and stay 0",
+        "It does not compile until the loop limit is changed to 8"
+      ],
+      "key": "C",
+      "solution": "A C-style array does not carry its size, so the loop runs exactly as far as its hard-coded limit says: indices 0 to 4. levels is declared with = {}, so the three new elements are zero-initialised and simply never updated, which is a silent bug rather than a crash. Nothing is written out of bounds, and no rule ties a loop limit to an array size. Avoid repeating the number: use std::array<int, 8> levels{}; and loop while i < levels.size(), or define the count once as a named constant."
+    },
+    {
+      "id": "asv-051",
+      "section": "C-style arrays",
+      "difficulty": "Hard",
+      "standard": "C++11+",
+      "prompt": "This code builds and runs with g++ on Linux, but the Windows build with MSVC rejects it. What is the reason?",
+      "code": "std::size_t n = read_sensor_count();   // known only at run time\nint readings[n];",
+      "options": [
+        "MSVC requires n to be an int rather than a std::size_t",
+        "MSVC requires an initialiser, as in int readings[n] = {};",
+        "MSVC rejects it because Windows threads have smaller stacks",
+        "Standard C++ needs a constant size; g++ allows this as an extension"
+      ],
+      "key": "D",
+      "solution": "In standard C++ the size of a built-in array must be a constant known at compile time. A size computed at run time makes this a variable-length array, which GCC accepts as an extension without any warning by default; with -pedantic it warns \"ISO C++ forbids variable length array\" (flag -Wvla). MSVC does not support the extension, so the code is not portable. The type of n and the lack of an initialiser are not the problem. Use std::vector<int> readings; readings.resize(n);, which is sized at run time and keeps a large, input-controlled block off the stack."
     },
     {
       "id": "asv-008",
@@ -248,6 +296,22 @@
       "solution": "Each declaration creates its own array and copies the literal's characters into it, so expected and actual are two distinct objects, and the addresses of their first elements always differ: same is false. Compilers may merge identical literals, but that affects only the literals themselves, never arrays initialised from them. To compare the contents, use std::strcmp(expected, actual) == 0, or store the values in std::string, whose == compares the characters. Writing expected == actual to compare the arrays directly is deprecated in C++20 and ill-formed in C++26."
     },
     {
+      "id": "asv-052",
+      "section": "C-style strings",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A unit test builds a binary message that contains a zero byte, and uses std::strlen to work out how many bytes to send. What value does len get?",
+      "code": "char payload[] = \"AB\\0CD\";\nstd::size_t len = std::strlen(payload);",
+      "options": [
+        "2",
+        "5",
+        "6",
+        "3"
+      ],
+      "key": "A",
+      "solution": "std::strlen counts the characters before the first '\\0' it finds, so it stops after \"AB\" and returns 2. The literal does represent 5 characters, and payload has 6 elements including the terminator the compiler appends, but strlen uses neither number. Binary data that may contain zero bytes must carry its length separately, for example sizeof(payload) - 1 here, or be stored in a std::vector<char>. Tests that use strlen on binary data silently send truncated messages, so assert the size."
+    },
+    {
       "id": "asv-016",
       "section": "String literals",
       "difficulty": "Easy",
@@ -374,6 +438,38 @@
       ],
       "key": "D",
       "solution": "size() returns std::size_t, an unsigned type, so i < numbers.size() compares a signed int with an unsigned value, and GCC's -Wsign-compare, enabled by -Wall, flags it. Here the loop works, but mixing signed and unsigned values can give surprising results when a negative number is involved. Declaring the counter as std::size_t matches the type of size() and removes the warning."
+    },
+    {
+      "id": "asv-053",
+      "section": "std::array",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A calibration step should double every gain. After it runs, the gains are unchanged. Why?",
+      "code": "std::array<int, 4> gains = {3, 5, 7, 9};\n\nfor (int g : gains) {\n    g *= 2;\n}",
+      "options": [
+        "std::array elements become const once initialised",
+        "Elements of a std::array can be changed only through at()",
+        "g is a copy of each element, so only the copy changes",
+        "Range-based loops cannot modify elements; use an index loop"
+      ],
+      "key": "C",
+      "solution": "In for (int g : gains), g is a new int initialised from each element in turn, so g *= 2 doubles the copy and the array is never touched. A range-based loop can modify the elements when the loop variable is a reference: for (int& g : gains) { g *= 2; }. An index loop with gains[i] *= 2 also works, and the elements of a non-const std::array are ordinary modifiable ints. GCC compiles the original loop without a warning, even with -Wall -Wextra, so this bug is easy to miss in review."
+    },
+    {
+      "id": "asv-054",
+      "section": "std::array",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A service stores (1) the red, green and blue channels of a colour and (2) the lines of a log file read at start-up. Which choice of containers fits best?",
+      "code": "",
+      "options": [
+        "std::vector<int> for the colour; std::array<std::string, 1000> for the lines",
+        "std::array for both, with the log array sized for the largest expected file",
+        "std::array<int, 3> for the colour; std::vector<std::string> for the lines",
+        "C-style arrays for both, since they avoid the overhead of the library types"
+      ],
+      "key": "C",
+      "solution": "A colour always has exactly three channels, so the size is known at compile time, and std::array<int, 3> stores them without a separate allocation while still offering size() and at(). The number of log lines is known only once the file has been read, so std::vector<std::string> fits, because it grows as lines are added. An array sized for the largest expected file wastes memory for small files and still fails for a larger one. std::array is as compact as the equivalent C-style array, so raw arrays gain nothing and lose size() and at()."
     },
     {
       "id": "asv-024",
@@ -504,6 +600,38 @@
       "solution": "find returns std::string::npos when the character is not present, so the result must be compared with npos before it is used. npos is the largest std::size_t value, so if a line has no colon, pos + 2 wraps round to 1, and substr(1) silently returns the line minus its first character instead of failing. 0 is a valid match position, and pos is unsigned, so it is never negative. A starting position greater than size() makes substr throw std::out_of_range; it does not return an empty string."
     },
     {
+      "id": "asv-055",
+      "section": "std::string",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A log filter should count the lines that contain \"ERROR\". Which lines does this condition actually count?",
+      "code": "if (line.find(\"ERROR\")) {\n    ++error_count;\n}",
+      "options": [
+        "Exactly the lines that contain ERROR anywhere",
+        "Every line except those that begin with ERROR",
+        "Only the lines that begin with ERROR",
+        "None: it does not compile, because find does not return a bool"
+      ],
+      "key": "B",
+      "solution": "find returns the index of the first match, or std::string::npos when there is none, and the if converts that number to bool, where any non-zero value is true. npos is non-zero, so lines without ERROR are counted, while a match at index 0 gives false, so lines that start with ERROR, often the most important ones, are skipped. The conversion is legal, and GCC gives no warning even with -Wall -Wextra. Write if (line.find(\"ERROR\") != std::string::npos)."
+    },
+    {
+      "id": "asv-056",
+      "section": "std::string",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "A configuration loader copies a default host name and edits the copy. What does this print?",
+      "code": "std::string default_host = \"alpha.local\";\nstd::string host = default_host;\nhost.replace(0, 5, \"beta\");\nstd::cout << default_host << ' ' << host;",
+      "options": [
+        "beta.local beta.local",
+        "alpha.local alpha.local",
+        "Undefined behaviour: both strings share one buffer",
+        "alpha.local beta.local"
+      ],
+      "key": "D",
+      "solution": "Copying a std::string creates an independent string with its own characters, so changing host leaves default_host as it was. replace(0, 5, \"beta\") swaps the five characters of \"alpha\" for the four characters of \"beta\", and the string shrinks to fit. The two strings never share storage, so there is nothing undefined here. This value behaviour, together with automatic memory management, is what makes std::string so much easier to use correctly than a char array."
+    },
+    {
       "id": "asv-032",
       "section": "std::vector",
       "difficulty": "Easy",
@@ -600,6 +728,54 @@
       "solution": "When push_back needs more room than the current capacity, the vector allocates a new, larger block, moves the elements into it and frees the old block. Every reference, pointer and iterator into the old block, including first, is then invalid, and writing through it is undefined behaviour. If the final size is known, calling v.reserve() before taking references avoids the reallocation; otherwise, keep an index rather than a reference."
     },
     {
+      "id": "asv-057",
+      "section": "std::vector",
+      "difficulty": "Hard",
+      "standard": "C++11+",
+      "prompt": "This loop should remove every negative reading. What does readings contain afterwards?",
+      "code": "std::vector<int> readings = {-4, -2, 5, -1, 8};\n\nfor (std::size_t i = 0; i < readings.size(); ++i) {\n    if (readings[i] < 0) {\n        readings.erase(readings.begin() + i);\n    }\n}",
+      "options": [
+        "-2, 5, 8",
+        "5, 8",
+        "-2, 5, -1, 8",
+        "Undefined behaviour: erase invalidates the index i"
+      ],
+      "key": "A",
+      "solution": "erase shifts every later element one place to the left, so the element after the erased one moves into index i, and ++i then skips it without checking. Here -4 is erased at index 0, -2 slides into index 0, and the loop moves on to index 1; -1 is still found and erased, which is why only -2 survives. An index is just a number, so nothing is invalidated and the behaviour is well defined, just wrong. Increment i only when nothing was erased, or, from C++20, use std::erase_if(readings, [](int r) { return r < 0; });."
+    },
+    {
+      "id": "asv-058",
+      "section": "std::vector",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A service reloads its list of allowed ports from configuration. What does allowed contain after the reload?",
+      "code": "std::vector<int> allowed = {22, 80, 443, 8080};\n// ... configuration reloaded ...\nallowed = {80, 443};",
+      "options": [
+        "80, 443",
+        "22, 80, 443, 8080, 80, 443",
+        "80, 443, 443, 8080",
+        "It does not compile: a list can only initialise a vector"
+      ],
+      "key": "A",
+      "solution": "Assigning a braced list to an existing vector replaces its entire contents, so allowed holds exactly 80 and 443 afterwards and size() is 2. Nothing is appended, and the old elements beyond the new size are not kept, which is the behaviour you want when configuration is reloaded. Assignment from a list after declaration is valid C++11, just like list initialisation. To add values instead of replacing them, call push_back."
+    },
+    {
+      "id": "asv-059",
+      "section": "std::vector",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "A report must print each measurement with its position, as in \"3: 41.5\". Which loop over the std::vector<double> v fits best?",
+      "code": "",
+      "options": [
+        "A range-based loop: for (double x : v)",
+        "A range-based loop, because it also provides the position",
+        "An index loop: for (std::size_t i = 0; i <= v.size(); ++i)",
+        "An index loop: for (std::size_t i = 0; i < v.size(); ++i)"
+      ],
+      "key": "D",
+      "solution": "When the position matters, the traditional index loop gives it to you directly as i, and v[i] is the element at that position. A range-based for loop hands you each element but not its index, so you would have to maintain a separate counter. The condition must be i < v.size(): with <=, the last iteration reads v[v.size()], one past the end. Use the range-based loop when you only need the values."
+    },
+    {
       "id": "asv-038",
       "section": "Size and capacity",
       "difficulty": "Medium",
@@ -662,6 +838,54 @@
       ],
       "key": "C",
       "solution": "When the capacity runs out, std::vector allocates a larger block, typically double the size with GCC and Clang (MSVC grows by 1.5 times), and moves the elements across. Growing geometrically means one million push_back calls cause only about 21 reallocations with libstdc++, not a million. Each reallocation still copies or moves every element, so when the final count is known, reserve(1000000) up front avoids that work entirely."
+    },
+    {
+      "id": "asv-060",
+      "section": "Size and capacity",
+      "difficulty": "Hard",
+      "standard": "C++11+",
+      "prompt": "A renderer builds a list of visible objects every frame, and collect() appends them with push_back. Which version avoids allocating memory on most frames?",
+      "code": "// Version 1\nvoid frame() {\n    std::vector<int> visible;\n    collect(visible);\n}\n\n// Version 2\nstd::vector<int> visible;   // lives across frames\n\nvoid frame() {\n    visible.clear();\n    collect(visible);\n}",
+      "options": [
+        "Version 1: a local vector keeps its elements on the stack",
+        "Neither: every push_back allocates memory for its element",
+        "Version 2: clear() empties the vector but keeps its capacity",
+        "Version 1: each new vector reuses the previous frame's memory"
+      ],
+      "key": "C",
+      "solution": "clear() removes all elements, so size() becomes 0, but leaves capacity() unchanged. Once Version 2 has grown to the largest frame so far, later frames fill the existing allocation without reallocating. Version 1 starts each frame with a new, empty vector whose elements are always dynamically allocated, not on the stack, and that memory is released when frame() returns, so the growth starts again every frame. push_back allocates only when size() would exceed capacity(). The trade-off is that Version 2 keeps its peak memory between frames."
+    },
+    {
+      "id": "asv-061",
+      "section": "Size and capacity",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "After a burst of traffic, a queue's vector has a capacity of 4096 but holds only 10 elements. A developer adds the call below to release the unused memory. What does it do?",
+      "code": "queue.reserve(16);",
+      "options": [
+        "It shrinks the capacity to 16 and frees the rest",
+        "Nothing: reserve never makes the capacity smaller",
+        "It throws std::length_error, because 16 < capacity()",
+        "It shrinks the capacity to exactly size(), which is 10"
+      ],
+      "key": "B",
+      "solution": "reserve(n) only ever grows the allocation: when n is not greater than capacity(), the call has no effect, so the vector keeps its 4096-element block. std::length_error is thrown only when n exceeds max_size(). To ask for the memory back, call shrink_to_fit(), which is a non-binding request; libstdc++ (GCC) honours it and reduces the capacity to size(). Before shrinking, consider whether the next burst will simply grow the vector again."
+    },
+    {
+      "id": "asv-062",
+      "section": "Size and capacity",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A developer truncates a buffer and later extends it again, expecting the old values to reappear because the capacity has not changed. What does v contain?",
+      "code": "std::vector<int> v = {10, 20, 30, 40};\nv.resize(2);\nv.resize(4);",
+      "options": [
+        "10, 20, 0, 0",
+        "10, 20, 30, 40",
+        "10, 20 and two indeterminate values",
+        "Undefined behaviour: the elements at 2 and 3 were destroyed"
+      ],
+      "key": "A",
+      "solution": "resize(2) destroys the elements at indices 2 and 3; the capacity stays the same, but their values are gone. resize(4) then creates two new elements, and the int elements that resize adds are value-initialised, which means 0. They are never left indeterminate, unlike an uninitialised local array, and growing a vector again after shrinking it is perfectly valid. An unchanged capacity only means that no reallocation is needed; it does not preserve old contents."
     },
     {
       "id": "asv-042",
@@ -728,6 +952,54 @@
       "solution": "A debugger such as gdb runs the program, stops at the fault and shows the call stack, including the source line, provided the program was compiled with -g. Compiler Explorer is mainly for inspecting the generated assembly and gives no call stack for a crash, cpp.sh only compiles and runs code, and an AI assistant can suggest likely causes from the source but cannot observe the crash."
     },
     {
+      "id": "asv-063",
+      "section": "Bounds errors",
+      "difficulty": "Hard",
+      "standard": "C++11+",
+      "prompt": "This loop should print the buffer in reverse order. What is wrong with it?",
+      "code": "std::vector<int> buf = {1, 2, 3};\n\nfor (std::size_t i = buf.size() - 1; i >= 0; --i) {\n    std::cout << buf[i] << ' ';\n}",
+      "options": [
+        "Nothing: it prints 3 2 1 and stops",
+        "i >= 0 is always true for an unsigned i, so it runs past index 0",
+        "It prints 3 2 and never reaches index 0",
+        "It does not compile, because an unsigned i cannot be compared with 0"
+      ],
+      "key": "B",
+      "solution": "std::size_t is unsigned, so i >= 0 is always true. After buf[0] is printed, --i wraps round to the largest std::size_t value and the loop goes on reading buf[i] out of bounds, which is undefined behaviour; in practice it prints garbage and usually crashes. GCC warns with -Wextra (\"comparison of unsigned expression in '>= 0' is always true\", -Wtype-limits), but not with -Wall alone. A correct reverse loop tests before decrementing: for (std::size_t i = buf.size(); i > 0; --i) and uses buf[i - 1]."
+    },
+    {
+      "id": "asv-064",
+      "section": "Bounds errors",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "In a request handler that works with a std::vector items, which access gains the most from using .at() instead of []?",
+      "code": "",
+      "options": [
+        "items[i] inside for (std::size_t i = 0; i < items.size(); ++i)",
+        "items[0], immediately after checking that !items.empty()",
+        "items[idx], where idx was parsed from the incoming request",
+        "items[items.size() - 1], after checking that items is not empty"
+      ],
+      "key": "C",
+      "solution": "An index that comes from outside the program, such as a field in a request, can hold any value, so it must be checked, and .at() does that for you by throwing std::out_of_range instead of reading out of bounds. In the other three, the code has already established that the index is valid, so a second check adds nothing and [] is fine. Using .at() everywhere is not wrong, but deliberate checks where data enters the program are what actually prevent out-of-bounds bugs. Catch the exception and return an error response, or one bad request ends the whole service."
+    },
+    {
+      "id": "asv-065",
+      "section": "Bounds errors",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A command-line tool calls lookup() with an index taken from its arguments, and nothing in the program catches exceptions. What happens when the index is 7?",
+      "code": "std::array<int, 5> table = {4, 8, 15, 16, 23};\n\nint lookup(std::size_t idx) {\n    return table.at(idx);\n}",
+      "options": [
+        "at() returns 0, because it substitutes a default for a bad index",
+        "It reads past the end of table and returns a garbage value",
+        "at() clamps the index, so it returns the last element, 23",
+        "at() throws std::out_of_range, and the uncaught exception ends the program"
+      ],
+      "key": "D",
+      "solution": "at() checks the index and throws std::out_of_range when it is not less than size(). If nothing catches the exception, std::terminate is called, which by default aborts the program; with GCC on Linux it prints \"terminate called after throwing an instance of 'std::out_of_range'\". at() never reads out of bounds, never clamps the index and never invents a value. A clear, immediate failure is far easier to diagnose than silent garbage, but a tool should still catch the exception and print a helpful message."
+    },
+    {
       "id": "asv-046",
       "section": "AI-assisted coding",
       "difficulty": "Medium",
@@ -774,6 +1046,54 @@
       ],
       "key": "D",
       "solution": "AI tools often reach for templates, iterators, lambdas and library algorithms, which are valid C++ but may be beyond what you can confidently check. Code you cannot verify is code you cannot trust. Stating constraints in the prompt produces code you can understand, test and fix yourself. Templates and iterators are not deprecated, and neither style is inherently faster."
+    },
+    {
+      "id": "asv-066",
+      "section": "AI-assisted coding",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "You paste a function into ChatGPT and ask whether it has any out-of-bounds access. It replies that the code is safe. What does that reply establish?",
+      "code": "",
+      "options": [
+        "That no input can make the function access out of bounds",
+        "Nothing definite: confirm it by testing, including edge cases",
+        "That it cannot crash, although it may still have logic bugs",
+        "That the code compiles cleanly with all warnings enabled"
+      ],
+      "key": "B",
+      "solution": "An AI assistant typically reviews the source text and recognises risky patterns without running your program on your inputs, so it can miss bugs that depend on particular inputs, and it can also report problems that are not there. Treat the reply as a useful second opinion, then confirm with tests that include edge cases, such as an empty container and the largest valid index, and with tools that observe the running program, such as a debugger or a build with AddressSanitizer (-fsanitize=address). Neither a clean review nor a clean compile proves that out-of-bounds access cannot happen."
+    },
+    {
+      "id": "asv-067",
+      "section": "AI-assisted coding",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "You want Copilot to generate a function for your project. Which comment prompt is most likely to give code you can use with little rework?",
+      "code": "",
+      "options": [
+        "// Sort a std::vector<int> of scores in descending order using a simple loop",
+        "// Sort the data efficiently, using any modern C++ features you like",
+        "// Write a generic sorting function that works for every container type",
+        "// Sort an array, choosing whatever order and algorithm seem best"
+      ],
+      "key": "A",
+      "solution": "A specific prompt states the container, the element type, the order and any constraint on technique, so the generated code fits your types and your project without guesswork. Vague prompts leave the assistant to choose, and it may pick a different container, the opposite order, or constructs such as templates that you then have to unpick. Asking for a generic solution for every container invites exactly that. Whatever the prompt, review, compile and test the result."
+    },
+    {
+      "id": "asv-068",
+      "section": "AI-assisted coding",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "ChatGPT tells you that after five push_back calls on an empty std::vector<int>, capacity() is always 8. How should you treat this claim?",
+      "code": "",
+      "options": [
+        "As correct, because the standard requires capacity to double",
+        "As implementation-specific: check your toolchain, but do not rely on it",
+        "As wrong, because capacity() always equals size() after push_back",
+        "As correct, but only when reserve() has been called first"
+      ],
+      "key": "B",
+      "solution": "The standard requires push_back to take amortised constant time, which forces capacity to grow geometrically, but it does not fix the growth factor. libstdc++ (GCC) doubles, giving capacities of 1, 2, 4, 4 and 8 after each of the five calls, while Microsoft's library grows by about 1.5 times and ends with a different value. A quick test settles what your own toolchain does, but code should never depend on a particular capacity; if you need room for n elements, call reserve(n)."
     }
   ]
 }

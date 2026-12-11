@@ -142,5 +142,10 @@ served by the `techfortalk-learn-by-practice` plugin (source in
   `python3 -I tools/cpp-questions/build.py --practice <batch_dir> plugins/practice/<slug>.json`
   (needs a multiple of 4 questions), then run the same verify and blind
   review steps. Delete the `.blind.json` afterwards.
+- Adding questions to a published topic: never edit the published batch,
+  because that renumbers IDs and reshuffles keys. Create a new batch folder
+  whose `topic.json` is `{"extends": "../<earlier batch>"}` and build it; the
+  earlier questions stay byte-identical and the new ones are numbered after
+  them. Check this against the committed topic file before uploading.
 - Upload on the plugin's "Learn by Practice" admin page. Use "Add and update"
   to correct existing questions and "Add new only" for extra questions.

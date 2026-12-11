@@ -10,6 +10,8 @@ Test modes (tuple: (mode, source, expected[, "-std=c++NN"])):
   link2ok    as link2, but the link must succeed
   warn       compiles with -Wall; stderr must contain expected (e.g. a flag name)
   warnx      as warn, with -Wall -Wextra
+  nowarn     compiles with -Wall -Wextra and produces no warning at all (expected ignored)
+  nowarnwall compiles with -Wall alone and produces no warning at all (expected ignored)
   asan       AddressSanitizer report must contain expected
   asanret    as asan, with detect_stack_use_after_return=1
   asan20     as asan, forced to -std=c++20
@@ -45,6 +47,10 @@ def run(mode, src, exp, std):
         open(os.path.join(d, 'b.cpp'), 'w').write('#include "config.h"\nint fb(){return 0;}\n')
         r = sh(['g++', fl, os.path.join(d, 'a.cpp'), os.path.join(d, 'b.cpp'), '-o', exe])
         return ((r.returncode != 0 and exp in r.stderr) if mode == 'link2' else r.returncode == 0), r.stderr[-300:]
+    if mode in ('nowarn', 'nowarnwall'):
+        if mode == 'nowarn': base.insert(2, '-Wextra')
+        base = base[:-2] + ['-c', '-o', exe + '.o']
+        r = sh(base); return r.returncode == 0 and 'warning' not in r.stderr, r.stderr[-400:]
     if mode in ('warn', 'warnx'):
         if mode == 'warnx': base.insert(2, '-Wextra')
         base = base[:-2] + ['-c', '-o', exe + '.o']

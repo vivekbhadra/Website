@@ -1,7 +1,8 @@
 """Build the upload JSON from a batch and run the format checks.
 
 Usage: python3 -I build.py <batch_dir> <first_id_number> <out.json>
-       python3 -I build.py --practice <batch_dir> <out.json>   (Learn by Practice topic file)
+       python3 -I build.py --practice <batch_dir> <out.json>   (Learn by Practice topic file;
+         a batch whose topic.json has "extends" appends to an earlier batch, keeping its IDs)
 Example: python3 -I build.py batches/0181-0240 181 ../../plugins/questions/cpp-questions-tft-0181-0240.json
 
 Checks: exactly 4 distinct options, plain ASCII only, PHP field limits, no ID
@@ -44,30 +45,49 @@ def report(out, field):
     print(f'correct option is the longest in {longest} of {n} (chance is about {n // 4})')
     if longest > n * 0.35: print('WARNING: answer guessable by length; rebalance option lengths')
 
-def practice(batch, out_path):
-    """Practice topic file: chapter order, Easy/Medium/Hard, own ID prefix."""
+def practice_records(batch):
+    """Records for a practice batch. A batch whose topic.json has "extends" adds
+    questions to an earlier batch: the earlier questions keep their IDs, keys and
+    option order exactly, and the new ones are numbered after them."""
     meta = json.load(open(os.path.join(batch, 'topic.json')))
+    base, new_only = [], []
+    if 'extends' in meta:
+        base_meta, base, _ = practice_records(os.path.normpath(os.path.join(batch, meta['extends'])))
+        meta = dict(base_meta, **{k: v for k, v in meta.items() if k != 'extends'})
     Q = load(batch); n = len(Q)
-    assert n % 4 == 0, f'{n} questions: use a multiple of 4 so answer letters balance'
+    assert n % 4 == 0, f'{batch}: {n} questions: use a multiple of 4 so answer letters balance'
+    start = len(base)
     order = sorted(Q, key=lambda x: meta['sections'].index(x['category']))   # stable: keeps authoring order within a section
-    rng = random.Random(meta['slug'])
+    rng = random.Random(meta['slug'] if not start else f"{meta['slug']}#{start}")
     keys = list('ABCD') * (n // 4); rng.shuffle(keys)
-    out, errors = [], []
+    errors = []
     for i, (x, k) in enumerate(zip(order, keys)):
         if x['difficulty'] not in ('Easy', 'Medium', 'Hard'): errors.append(f"{x['prompt'][:40]}: bad difficulty")
         opts = [o.strip() for o in x['wrong']]; opts.insert('ABCD'.index(k), x['correct'].strip())
-        r = {'id': f"{meta['id_prefix']}-{i + 1:03d}", 'section': x['category'], 'difficulty': x['difficulty'],
+        r = {'id': f"{meta['id_prefix']}-{start + i + 1:03d}", 'section': x['category'], 'difficulty': x['difficulty'],
              'standard': x['standard'], 'prompt': x['prompt'].strip(), 'code': x['code'].strip(),
              'options': opts, 'key': k, 'solution': x['solution'].strip()}
         check_text(r, errors, dict(id=40, section=80, standard=40, prompt=4000, code=12000, solution=6000))
-        out.append(r)
+        new_only.append(r)
     if errors: sys.exit('\n'.join(errors))
-    report(out, 'section')
+    # Display order: by section; within a section, earlier batches first.
+    merged = sorted(base + new_only, key=lambda r: meta['sections'].index(r['section']))
+    return meta, merged, new_only
+
+def practice(batch, out_path):
+    """Practice topic file: chapter order, Easy/Medium/Hard, own ID prefix."""
+    meta, merged, new_only = practice_records(batch)
+    if len(new_only) != len(merged):
+        print(f'-- new questions in this batch ({new_only[0]["id"]} to {new_only[-1]["id"]}):')
+    report(new_only, 'section')
+    if len(new_only) != len(merged):
+        print(f'-- whole topic: {len(merged)} questions')
+        report(merged, 'section')
     topic = {k: meta[k] for k in ('slug', 'title', 'source', 'description')}
-    json.dump({'format': 'tft-practice-topic/1', 'topic': topic, 'questions': out}, open(out_path, 'w'), indent=2)
-    json.dump([{k: r[k] for k in ('id', 'standard', 'prompt', 'code', 'options')} for r in out],
+    json.dump({'format': 'tft-practice-topic/1', 'topic': topic, 'questions': merged}, open(out_path, 'w'), indent=2)
+    json.dump([{k: r[k] for k in ('id', 'standard', 'prompt', 'code', 'options')} for r in new_only],
               open(out_path[:-5] + '.blind.json', 'w'), indent=2)
-    print('wrote', out_path)
+    print('wrote', out_path, '(blind file has only the new questions)')
 
 def main():
     if sys.argv[1] == '--practice':
