@@ -1,0 +1,72 @@
+"""Build the upload JSON from a batch and run the format checks.
+
+Usage: python3 -I build.py <batch_dir> <first_id_number> <out.json>
+Example: python3 -I build.py batches/0181-0240 181 ../../plugins/questions/cpp-questions-tft-0181-0240.json
+
+Checks: exactly 4 distinct options, plain ASCII only, PHP field limits, no ID
+clash with existing banks, key letters balanced, each day of 5 mixed in topic
+and difficulty, and a warning when the correct option is often the longest.
+Also writes <out>.blind.json (no keys or solutions) for blind review.
+"""
+import json, random, collections, glob, os, sys, zipfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from loader import load
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+LIMITS = dict(id=80, category=80, difficulty=30, standard=40, prompt=4000, code=12000, solution=6000)
+
+def existing():
+    qs = []
+    for f in glob.glob(os.path.join(REPO, 'plugins', 'questions', '*.json')):
+        if not f.endswith('.blind.json'): qs += json.load(open(f))
+    for z in glob.glob(os.path.join(REPO, 'plugins', 'techfortalk-daily-cpp-stepped*.zip')):
+        with zipfile.ZipFile(z) as zf:
+            for n in zf.namelist():
+                if n.endswith('data/questions.json'): qs += json.loads(zf.read(n))
+    return qs
+
+def main():
+    batch, first, out_path = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+    Q = load(batch); n = len(Q)
+    assert n % 20 == 0, f'{n} questions: use a multiple of 20 so keys balance and days are full'
+    rng = random.Random(first)
+    for _ in range(20000):
+        order = Q[:]; rng.shuffle(order)
+        if all(order[i]['category'] != order[i + 1]['category'] for i in range(n - 1)) and \
+           all(len({x['category'] for x in order[d:d + 5]}) >= 4 and len({x['difficulty'] for x in order[d:d + 5]}) >= 2
+               for d in range(0, n, 5)):
+            break
+    else:
+        sys.exit('Could not find a mixed daily ordering; broaden categories or difficulties')
+    keys = list('ABCD') * (n // 4); rng.shuffle(keys)
+    out = []
+    for i, (x, k) in enumerate(zip(order, keys)):
+        opts = [o.strip() for o in x['wrong']]; opts.insert('ABCD'.index(k), x['correct'].strip())
+        out.append({'id': f'tft-{first + i:04d}', 'category': x['category'], 'difficulty': x['difficulty'],
+                    'standard': x['standard'], 'prompt': x['prompt'].strip(), 'code': x['code'].strip(),
+                    'options': opts, 'key': k, 'solution': x['solution'].strip()})
+    old_ids = {q['id'] for q in existing()}
+    errors = []
+    for r in out:
+        if r['id'] in old_ids: errors.append(f"{r['id']}: ID already exists")
+        if len(r['options']) != 4 or len(set(r['options'])) != 4: errors.append(f"{r['id']}: need 4 distinct options")
+        if r['difficulty'] not in ('Beginner', 'Intermediate', 'Advanced'): errors.append(f"{r['id']}: bad difficulty")
+        for f, m in LIMITS.items():
+            if len(r[f].encode()) > m: errors.append(f"{r['id']}: {f} too long")
+        for f, v in r.items():
+            for s in (v if isinstance(v, list) else [v]):
+                bad = sorted({c for c in s if not (32 <= ord(c) < 127 or c == '\n')})
+                if bad: errors.append(f"{r['id']}: non-ASCII/control chars in {f}: {bad!r}")
+    if errors: sys.exit('\n'.join(errors))
+    longest = sum(1 for r in out if max(range(4), key=lambda i: len(r['options'][i])) == 'ABCD'.index(r['key']))
+    print('keys:', dict(collections.Counter(r['key'] for r in out)))
+    print('difficulty:', dict(collections.Counter(r['difficulty'] for r in out)))
+    print('categories:', dict(collections.Counter(r['category'] for r in out)))
+    print(f'correct option is the longest in {longest} of {n} (chance is about {n // 4})')
+    if longest > n * 0.35: print('WARNING: answer guessable by length; rebalance option lengths')
+    json.dump(out, open(out_path, 'w'), indent=2)
+    json.dump([{k: r[k] for k in ('id', 'standard', 'prompt', 'code', 'options')} for r in out],
+              open(out_path[:-5] + '.blind.json', 'w'), indent=2)
+    print('wrote', out_path)
+
+main()

@@ -1,0 +1,118 @@
+# TechForTalk website repo
+
+Backups of the techfortalk.co.uk WordPress site: CSS, HTML pages and plugin zips.
+The main recurring task is writing new questions for the Daily C++ Challenge.
+
+## Daily C++ Challenge questions
+
+The questions are public and carry the author's name, so a single wrong answer,
+inaccurate claim or sloppy sentence is unacceptable. Accuracy beats speed and
+volume every time. When unsure about a fact, test it or leave the question out.
+
+### Where things are
+
+- `plugins/techfortalk-daily-cpp-stepped-v*.zip`: the stepped quiz plugin. Its
+  `data/questions.json` holds tft-0001 to tft-0120 and its PHP `validate()`
+  defines the accepted format.
+- `plugins/questions/cpp-questions-tft-XXXX-YYYY.json`: upload files, one per
+  batch, containing only that batch's questions.
+- `tools/cpp-questions/`: the QA harness (`verify.py`, `build.py`,
+  `validate.sh`). Put batch sources in `tools/cpp-questions/batches/<range>/`.
+
+The site publishes 5 questions a day, in bank order. Before writing, check the
+highest existing ID (scan every bank file and the zip) and continue from the
+next one. Read the existing prompts too, so that no topic is repeated.
+
+### What a question must be
+
+- A realistic, professional engineering scenario: a production bug, a code
+  review finding, a design decision, a portability or performance problem.
+  Frame it the way an engineer would meet it, for example "this service
+  occasionally crashes inside std::sort" or "the release build skips
+  hardware init".
+- No compiler trivia or puzzles (operator chains like `5 > 3 > 1`, literal type
+  rules, `&arr + 1`, rules about writing out redundant `const`, oddities nobody hits at work).
+- Exactly one defensible correct option, and three plausible wrong options that
+  reflect real misconceptions. Never use filler options that don't compile or
+  that nobody would believe.
+- Keep options short. Put the explanation in the solution, not in the correct
+  option. Option lengths must not give the answer away (build.py warns).
+- The prompt must state every assumption that changes the answer: platform
+  (for example x86-64 Linux), type sizes, where data lives (a member array or a
+  separate heap buffer), whether a call is retried, and so on.
+- The solution explains why the answer is correct, why the main wrong options
+  fail, what happens in practice, and the fix. Three to six sentences, with no
+  padding.
+- `standard` must be the minimum version that every piece of code needs
+  (`std::make_unique` is C++14, `std::bit_cast` is C++20). Use `POSIX` or
+  `Linux` for system questions, and keep Linux-only behavior out of POSIX
+  claims.
+- `difficulty` is one of `Beginner`, `Intermediate` or `Advanced`.
+- Plain ASCII only: no em or en dashes, curly quotes, ellipsis characters or
+  arrows. Write plain British/US-neutral technical English.
+
+### Facts that need extra care
+
+These were real mistakes caught in earlier reviews:
+
+- Platform behavior varies. x86 and AArch64 shifts take the count modulo the
+  width, while 32-bit ARM uses the low byte of the count. Plain char is signed
+  on x86-64 Linux and unsigned on ARM/AArch64 Linux.
+- Reading an indeterminate value is undefined behavior up to C++23 and
+  erroneous behavior from C++26. Say so when a question covers C++26.
+- Name the actual compiler flag, and say whether -Wall, -Wextra or the default
+  enables it. Check with GCC before claiming it.
+- Name paper numbers, such as P2718 or P2415, only when you are sure of them.
+- Where a subexpression overflows, say which one (for example `width * height`
+  already overflows, before `* 4`).
+- Behavior that is "usual" or implementation-specific (libstdc++ starting a
+  thread for the default std::async policy, NTP stepping the clock) must be
+  worded as such.
+
+### Workflow (do every step, every time)
+
+1. **Plan** the batch (a multiple of 20 questions) and check it against
+   existing topics. Mix the categories, and use Beginner, Intermediate and
+   Advanced at roughly 15%, 55% and 30%.
+2. **Author** in `tools/cpp-questions/batches/<range>/qs*.py`, one
+   `q(category, difficulty, standard, prompt, code, correct, [wrong x3], solution, test)`
+   call per question (raw strings for code). `test` is a tuple, or a list of
+   tuples, `(mode, source, expected[, "-std=c++NN"])`. The modes are listed at
+   the top of `verify.py`.
+3. **Test** everything a compiler can check: the correct answer, every wrong
+   option that is code (for example that it fails to compile, or that a
+   sanitizer flags it), and every warning flag a solution mentions. Use `None`
+   only when behavior cannot be observed (races that may not show, layout
+   rules, durability after a crash), and then check the claim against the
+   standard or the official docs.
+   `python3 -I tools/cpp-questions/verify.py tools/cpp-questions/batches/<range>`
+   must print ALL PASS.
+4. **Build**:
+   `python3 -I tools/cpp-questions/build.py <batch> <first_id> plugins/questions/cpp-questions-tft-XXXX-YYYY.json`.
+   It balances the answer letters, mixes each day's five questions and checks
+   the format. Fix every error, and every length warning.
+5. **Blind review** with two independent subagents, each taking half the batch.
+   Each one first answers from the `.blind.json` file without keys, then
+   checks the full file: key matches, a single correct option, prompt
+   ambiguity, every factual claim, flag names, the standard field, solution
+   consistency with the option wording, and realism. Give them the files only,
+   not your own reasoning.
+6. **Fix** each valid finding (verify it yourself first), then re-run verify
+   and build.
+7. **Validate** with the plugin's own PHP validator:
+   `tools/cpp-questions/validate.sh plugins/questions/<file>.json` (needs Docker).
+   It also rejects duplicate IDs and content across all banks.
+8. **Report** to the user: the file path, which checks passed, the questions
+   that were reasoned rather than tested, and anything the reviewers changed.
+   Delete the `.blind.json` file before committing. Commit only when asked.
+
+### Uploading
+
+The user uploads the batch JSON on the "C++ Challenge" admin page of the
+original plugin; its total question count should rise by the batch size.
+Alternatively, add the batch to `data/questions.json` in the stepped plugin,
+bump the version in both the plugin header and `VERSION`, zip the
+`techfortalk-daily-cpp-stepped/` folder as
+`plugins/techfortalk-daily-cpp-stepped-vX.Y.Z.zip`, and have the user upload it
+with "Replace current with uploaded". The plugin then merges new questions on
+the next admin page load and skips ones it already has.
