@@ -73,6 +73,7 @@
     this.only = null;          // when retrying: the set of question IDs to show
     this.view = 'question';
     this.busy = false;
+    this.selected = {};        // question ID -> letter chosen but not yet checked (kept in memory only)
     this.list = [];
     this.index = 0;
     this.body = el('div', 'tftp-body');
@@ -216,8 +217,12 @@
     var ol = el('ol', 'tftp-options');
     q.options.forEach(function (text, i) {
       var letter = LETTERS[i], li = el('li');
-      var b = button('tftp-option', null, function () { self.answer(q, letter); });
+      var b = button('tftp-option', null, function () { self.select(q, letter); });
       b.setAttribute('data-letter', letter);
+      if (!a) {
+        b.setAttribute('aria-pressed', String(self.selected[q.id] === letter));
+        if (self.selected[q.id] === letter) { b.classList.add('is-selected'); }
+      }
       b.appendChild(el('span', 'tftp-letter', letter));
       b.appendChild(el('span', 'tftp-otext', text));
       if (a) {
@@ -247,6 +252,12 @@
     var prev = button('tftp-btn', 'Previous', function () { self.go(-1); });
     prev.disabled = this.index === 0;
     left.appendChild(prev);
+    if (!a) {
+      var check = button('tftp-btn tftp-primary', 'Check answer', function () { self.check(); });
+      check.setAttribute('data-check', '1');
+      check.disabled = !this.selected[q.id];
+      left.appendChild(check);
+    }
     var last = this.index === this.list.length - 1;
     var next = button('tftp-btn' + (a ? ' tftp-primary' : ''), last ? 'See results' : (a ? 'Next question' : 'Skip'), function () {
       if (last) { self.showSummary(); } else { self.go(1); }
@@ -255,13 +266,13 @@
     left.appendChild(next);
     if (a) {
       left.appendChild(button('tftp-btn', 'Try again', function () {
-        delete self.answers()[q.id]; self.persist(); self.pendingFocus = '.tftp-option'; self.render();
+        delete self.answers()[q.id]; delete self.selected[q.id]; self.persist(); self.pendingFocus = '.tftp-option'; self.render();
       }));
     }
     right.appendChild(button('tftp-link', 'Results', function () { self.showSummary(); }));
     nav.appendChild(left); nav.appendChild(right);
     card.appendChild(nav);
-    card.appendChild(el('p', 'tftp-hint', 'Keyboard: press 1 to 4 or A to D to answer, and the left and right arrow keys to move between questions.'));
+    card.appendChild(el('p', 'tftp-hint', 'Choose an answer, then press Check answer. Keyboard: 1 to 4 or A to D to choose, Enter to check, and the left and right arrow keys to move between questions.'));
     return card;
   };
 
@@ -346,11 +357,29 @@
     if (r.top < 0) { this.root.scrollIntoView({ block: 'start' }); }
   };
 
+  /* Choosing an option only selects it; the student can change their mind until they check. */
+  App.prototype.select = function (q, letter) {
+    if (this.busy || this.answers()[q.id]) { return; }
+    this.selected[q.id] = letter;
+    Array.prototype.forEach.call(this.body.querySelectorAll('.tftp-option'), function (b) {
+      var on = b.getAttribute('data-letter') === letter;
+      b.classList.toggle('is-selected', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    var check = this.body.querySelector('[data-check]');
+    if (check) { check.disabled = false; }
+  };
+
+  App.prototype.check = function () {
+    var q = this.list[this.index];
+    if (q && this.selected[q.id]) { this.answer(q, this.selected[q.id]); }
+  };
+
   App.prototype.answer = function (q, letter) {
     if (this.busy || this.answers()[q.id]) { return; }
     var self = this;
     this.busy = true;
-    var buttons = this.body.querySelectorAll('.tftp-option');
+    var buttons = this.body.querySelectorAll('.tftp-option, [data-check]');
     Array.prototype.forEach.call(buttons, function (b) { b.disabled = true; });
     var headers = { 'Content-Type': 'application/json' };
     if (this.cfg.nonce) { headers['X-WP-Nonce'] = this.cfg.nonce; }
@@ -363,11 +392,12 @@
     }).then(function (data) {
       if (!data || LETTERS.indexOf(data.key) < 0 || typeof data.solution !== 'string') { throw new Error('Bad response'); }
       self.answers()[q.id] = { choice: letter, correct: !!data.correct, key: data.key, solution: data.solution };
+      delete self.selected[q.id];
       self.persist();
       self.pendingFocus = '[data-next]';
     }).catch(function () {
       self.error = 'Your answer could not be checked. Please check your connection and try again.';
-      self.pendingFocus = '.tftp-option';
+      self.pendingFocus = '[data-check]';
     }).then(function () {
       self.busy = false;
       if (self.list[self.index] === q && self.view === 'question') { self.render(); }
@@ -385,9 +415,15 @@
     var k = e.key;
     if (k === 'ArrowRight') { e.preventDefault(); this.go(1); return; }
     if (k === 'ArrowLeft') { e.preventDefault(); this.go(-1); return; }
+    if (k === 'Enter') {
+      // Enter checks the selected answer, unless focus is on another control (Previous, Next, a link).
+      var onOther = t && t.closest && t.closest('button, a') && !t.closest('.tftp-option');
+      if (!onOther && this.selected[this.list[this.index].id]) { e.preventDefault(); this.check(); }
+      return;
+    }
     var i = '1234'.indexOf(k);
     if (i < 0 && k && k.length === 1) { i = 'abcd'.indexOf(k.toLowerCase()); }
-    if (i >= 0) { e.preventDefault(); this.answer(this.list[this.index], LETTERS[i]); }
+    if (i >= 0) { e.preventDefault(); this.select(this.list[this.index], LETTERS[i]); }
   };
 
   function boot() {

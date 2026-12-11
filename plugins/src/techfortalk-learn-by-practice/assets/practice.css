@@ -92,6 +92,8 @@
   background: #EEF2F7; color: #34445C; font-weight: 700; font-size: 0.85rem;
 }
 .tftp-otext { flex: 1 1 auto; overflow-wrap: anywhere; white-space: pre-line; }
+.tftp-option.is-selected { border-color: var(--tftp-blue); background: #EEF2FF; box-shadow: inset 0 0 0 1px var(--tftp-blue); }
+.tftp-option.is-selected .tftp-letter { background: var(--tftp-blue); color: #fff; }
 .tftp-option.is-correct { border-color: #1F9D63; background: var(--tftp-green-bg); }
 .tftp-option.is-correct .tftp-letter { background: #1F9D63; color: #fff; }
 .tftp-option.is-wrong { border-color: #E0645A; background: var(--tftp-red-bg); }
