@@ -91,18 +91,18 @@ final class TFTP_Frontend {
         ob_start(); ?>
 <div class="tftp tftp-index">
   <?php foreach ($topics as $t) : ?>
-  <a class="tftp-card" href="<?php echo esc_url(self::topic_url($t)); ?>">
+  <div class="tftp-card">
     <?php if ($t['source'] !== '') : ?><span class="tftp-card-source"><?php echo esc_html($t['source']); ?></span><?php endif; ?>
-    <span class="tftp-card-title"><?php echo esc_html($t['title']); ?></span>
-    <?php if ($t['description'] !== '') : ?><span class="tftp-card-desc"><?php echo esc_html($t['description']); ?></span><?php endif; ?>
-    <span class="tftp-card-meta">
-      <?php echo esc_html($t['total'] . ' questions'); ?>
+    <h3 class="tftp-card-title"><?php echo esc_html($t['title']); ?></h3>
+    <?php if ($t['description'] !== '') : ?><p class="tftp-card-desc"><?php echo esc_html($t['description']); ?></p><?php endif; ?>
+    <p class="tftp-card-meta">
+      <span><?php echo esc_html($t['total'] . ' questions'); ?></span>
       <span class="tftp-pill tftp-easy"><?php echo (int) $t['easy']; ?> easy</span>
       <span class="tftp-pill tftp-medium"><?php echo (int) $t['medium']; ?> medium</span>
       <span class="tftp-pill tftp-hard"><?php echo (int) $t['hard']; ?> hard</span>
-    </span>
-    <span class="tftp-card-cta">Start practising &rarr;</span>
-  </a>
+    </p>
+    <a class="tftp-card-btn" href="<?php echo esc_url(self::topic_url($t)); ?>" target="_blank" rel="noopener">Start practising<span class="tftp-arrow" aria-hidden="true">&rarr;</span><span class="screen-reader-text"> <?php echo esc_html($t['title']); ?> (opens in a new tab)</span></a>
+  </div>
   <?php endforeach; ?>
 </div>
 <?php
