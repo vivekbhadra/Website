@@ -174,3 +174,148 @@
 @media (prefers-reduced-motion: reduce) {
   .tftp * { transition: none !important; }
 }
+
+/* ---------- theme armour ----------
+   Some themes style every <button> and <select> on the site (TheFour, for
+   example: teal background, white uppercase text, 1px letter spacing, a 50px
+   line height, and a teal background with white text on hover and focus).
+   These rules restate every state of every control inside .tftp, with higher
+   specificity than plain element selectors, so the theme cannot leak in. */
+.tftp button,
+.tftp select {
+  text-transform: none;
+  letter-spacing: normal;
+  text-shadow: none;
+  box-shadow: none;
+  margin: 0;
+  min-height: 0;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+/* Answer options */
+.tftp button.tftp-option,
+.tftp button.tftp-option:hover,
+.tftp button.tftp-option:focus,
+.tftp button.tftp-option:active {
+  background: #fff;
+  color: var(--tftp-ink);
+  border: 1px solid var(--tftp-border);
+  box-shadow: none;
+  line-height: 1.45;
+  padding: 10px 12px;
+}
+.tftp button.tftp-option:not(:disabled):hover {
+  background: #F5F8FF;
+  border-color: #9DB2F5;
+}
+.tftp button.tftp-option.is-selected,
+.tftp button.tftp-option.is-selected:hover,
+.tftp button.tftp-option.is-selected:focus,
+.tftp button.tftp-option.is-selected:active {
+  background: #F0F4FF;
+  color: var(--tftp-ink);
+  border-color: var(--tftp-blue);
+  box-shadow: inset 0 0 0 1px var(--tftp-blue);
+}
+.tftp button.tftp-option.is-correct,
+.tftp button.tftp-option.is-correct:hover,
+.tftp button.tftp-option.is-correct:focus {
+  background: var(--tftp-green-bg);
+  color: var(--tftp-ink);
+  border-color: #1F9D63;
+  box-shadow: inset 0 0 0 1px #1F9D63;
+}
+.tftp button.tftp-option.is-wrong,
+.tftp button.tftp-option.is-wrong:hover,
+.tftp button.tftp-option.is-wrong:focus {
+  background: var(--tftp-red-bg);
+  color: var(--tftp-ink);
+  border-color: #E0645A;
+  box-shadow: inset 0 0 0 1px #E0645A;
+}
+.tftp button.tftp-option.is-dim,
+.tftp button.tftp-option.is-dim:hover { background: #fff; color: var(--tftp-ink); }
+.tftp button.tftp-option .tftp-letter { background: #EEF2F7; color: #34445C; }
+.tftp button.tftp-option.is-selected .tftp-letter { background: var(--tftp-blue); color: #fff; }
+.tftp button.tftp-option.is-correct .tftp-letter { background: #1F9D63; color: #fff; }
+.tftp button.tftp-option.is-wrong .tftp-letter { background: #E0645A; color: #fff; }
+
+/* Navigation buttons */
+.tftp button.tftp-btn,
+.tftp button.tftp-btn:hover,
+.tftp button.tftp-btn:focus,
+.tftp button.tftp-btn:active {
+  background: var(--tftp-soft);
+  color: #182B40;
+  border: 1px solid var(--tftp-border);
+  line-height: 1.35;
+  padding: 0.55rem 0.95rem;
+  font-size: 0.9rem;
+}
+.tftp button.tftp-btn:not(:disabled):hover { background: #E8EDFE; border-color: var(--tftp-blue); }
+.tftp button.tftp-btn.tftp-primary,
+.tftp button.tftp-btn.tftp-primary:hover,
+.tftp button.tftp-btn.tftp-primary:focus,
+.tftp button.tftp-btn.tftp-primary:active {
+  background: var(--tftp-blue);
+  color: #fff;
+  border-color: var(--tftp-blue);
+}
+.tftp button.tftp-btn.tftp-primary:not(:disabled):hover { background: var(--tftp-blue-dark); border-color: var(--tftp-blue-dark); }
+.tftp button.tftp-btn:disabled,
+.tftp button.tftp-btn:disabled:hover { opacity: 0.45; cursor: not-allowed; }
+
+/* Difficulty chips */
+.tftp button.tftp-chip,
+.tftp button.tftp-chip:hover,
+.tftp button.tftp-chip:focus,
+.tftp button.tftp-chip:active {
+  background: var(--tftp-soft);
+  color: #182B40;
+  border: 1px solid var(--tftp-border);
+  line-height: 1.3;
+  padding: 0.32rem 0.75rem;
+  font-size: 0.84rem;
+}
+.tftp button.tftp-chip:hover { border-color: var(--tftp-blue); }
+.tftp button.tftp-chip[aria-pressed="true"],
+.tftp button.tftp-chip[aria-pressed="true"]:hover,
+.tftp button.tftp-chip[aria-pressed="true"]:focus {
+  background: var(--tftp-blue);
+  color: #fff;
+  border-color: var(--tftp-blue);
+}
+
+/* Text-style buttons (Results) */
+.tftp button.tftp-link,
+.tftp button.tftp-link:hover,
+.tftp button.tftp-link:focus,
+.tftp button.tftp-link:active {
+  background: none;
+  border: 0;
+  padding: 0;
+  line-height: 1.4;
+  font-size: 0.85rem;
+  color: var(--tftp-muted);
+  text-decoration: underline;
+}
+.tftp button.tftp-link:hover { color: var(--tftp-blue); }
+
+/* Section filter */
+.tftp select.tftp-select {
+  height: auto;
+  line-height: 1.3;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.85rem;
+  border: 1px solid var(--tftp-border);
+  border-radius: 6px;
+  background-color: #fff;
+  color: var(--tftp-ink);
+  width: auto;
+}
+
+.tftp button:focus-visible,
+.tftp select:focus-visible { outline: 3px solid #6FA8FF; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .tftp button, .tftp select { transition: none; }
+}

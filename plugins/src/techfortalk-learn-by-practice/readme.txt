@@ -1,7 +1,7 @@
 === Learn by Practice (Tech For Talk) ===
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPL-2.0-or-later
 
 Topic-based C++ practice questions with instant feedback, one page per topic.
