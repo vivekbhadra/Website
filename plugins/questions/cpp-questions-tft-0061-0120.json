@@ -1,0 +1,962 @@
+[
+  {
+    "id": "tft-0061",
+    "category": "Core C++",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is the value of b?",
+    "code": "int i = -1;\nunsigned int u = 1;\nbool b = i < u;",
+    "options": [
+      "false",
+      "true",
+      "Undefined behavior",
+      "The comparison is ill-formed"
+    ],
+    "key": "A",
+    "solution": "The usual arithmetic conversions convert i to unsigned int, so -1 becomes UINT_MAX. UINT_MAX < 1 is false. GCC and Clang warn about this with -Wsign-compare. C++20's std::cmp_less(i, u) compares the mathematical values and returns true."
+  },
+  {
+    "id": "tft-0062",
+    "category": "Core C++",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What are the type and value of c?",
+    "code": "std::uint8_t a = 200;\nstd::uint8_t b = 100;\nauto c = a + b;",
+    "options": [
+      "std::uint8_t, 44",
+      "unsigned int, 300",
+      "int, 300",
+      "std::uint8_t, 300"
+    ],
+    "key": "C",
+    "solution": "Integral promotion converts both uint8_t operands to int before the addition, because int can represent every uint8_t value. The sum is an int, so auto deduces int and c is 300. The value wraps to 44 only if the result is stored back into a std::uint8_t."
+  },
+  {
+    "id": "tft-0063",
+    "category": "Object lifetime",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What does this program print?",
+    "code": "struct A { ~A() { std::cout << 'A'; } };\nstruct B { ~B() { std::cout << 'B'; } };\nstruct C {\n    B b;\n    A a;\n    ~C() { std::cout << 'C'; }\n};\nint main() { C c; }",
+    "options": [
+      "CBA",
+      "CAB",
+      "BAC",
+      "ABC"
+    ],
+    "key": "B",
+    "solution": "The destructor body runs first. Then the members are destroyed in reverse order of declaration. C declares b before a, so after C is printed, a is destroyed and then b."
+  },
+  {
+    "id": "tft-0064",
+    "category": "Object lifetime",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "In what order are the members of S initialized?",
+    "code": "struct S {\n    int a;\n    int b;\n    S() : b(5), a(b + 1) {}\n};",
+    "options": [
+      "a first, then b, following the declaration order in the class",
+      "b first, then a, following the member initializer list",
+      "The order is unspecified",
+      "The constructor is ill-formed because the list order differs from the declaration order"
+    ],
+    "key": "A",
+    "solution": "Non-static data members are initialized in declaration order, whatever order the member initializer list uses. a is initialized first, and its initializer reads b before b is initialized, which is undefined behavior. GCC and Clang warn about the order mismatch with -Wreorder, and GCC also reports the uninitialized read with -Wuninitialized."
+  },
+  {
+    "id": "tft-0065",
+    "category": "Polymorphism",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is printed when d is constructed?",
+    "code": "struct Base {\n    Base() { init(); }\n    virtual void init() { std::cout << \"Base\"; }\n};\nstruct Derived : Base {\n    void init() override { std::cout << \"Derived\"; }\n};\nDerived d;",
+    "options": [
+      "Base",
+      "Derived",
+      "BaseDerived",
+      "Undefined behavior"
+    ],
+    "key": "A",
+    "solution": "While Base's constructor runs, the object's dynamic type is Base because the Derived part does not exist yet. A virtual call made from a constructor or destructor dispatches to the class whose constructor or destructor is running, here Base::init. If init were pure virtual in Base, this call would be undefined behavior."
+  },
+  {
+    "id": "tft-0066",
+    "category": "Inheritance",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is the value of r?",
+    "code": "struct Base { int f(int) { return 1; } };\nstruct Derived : Base { int f(double) { return 2; } };\nDerived d;\nint r = d.f(1);",
+    "options": [
+      "1",
+      "The call is ambiguous",
+      "The call is ill-formed",
+      "2"
+    ],
+    "key": "D",
+    "solution": "Name lookup finds f in Derived and stops there, so Derived::f hides Base::f. The only candidate is f(double), 1 converts to double, and r is 2. Adding using Base::f; to Derived brings Base::f into overload resolution, and then f(1) selects f(int)."
+  },
+  {
+    "id": "tft-0067",
+    "category": "Templates",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "What is the value of r?",
+    "code": "template <class T> int f(T)    { return 1; }\ntemplate <>        int f(int*) { return 2; }\ntemplate <class T> int f(T*)   { return 3; }\nint* p = nullptr;\nint r = f(p);",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "The call is ambiguous"
+    ],
+    "key": "C",
+    "solution": "Explicit specializations do not take part in overload resolution; only the primary templates do. The specialization is declared before f(T*), so it specializes f(T) with T = int*. Overload resolution chooses between f(T) and f(T*), and f(T*) is more specialized, so r is 3 and the specialization is never called. Plain overloads are usually a better choice than function template specializations."
+  },
+  {
+    "id": "tft-0068",
+    "category": "Type deduction",
+    "difficulty": "Intermediate",
+    "standard": "C++17+",
+    "prompt": "What are the deduced types of a and b?",
+    "code": "auto a = {1};\nauto b{1};",
+    "options": [
+      "Both are int",
+      "Both are std::initializer_list<int>",
+      "a is int, b is std::initializer_list<int>",
+      "a is std::initializer_list<int>, b is int"
+    ],
+    "key": "D",
+    "solution": "With copy-list-initialization (= {...}), auto deduces std::initializer_list<int>. Since C++17 (N3922, which GCC and Clang also apply retroactively in C++11 and C++14 modes), direct-list-initialization with a single element deduces that element's type, so b is int. auto c{1, 2}; is ill-formed."
+  },
+  {
+    "id": "tft-0069",
+    "category": "Type deduction",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is T2?",
+    "code": "int x = 0;\nusing T1 = decltype(x);\nusing T2 = decltype((x));",
+    "options": [
+      "int",
+      "int&",
+      "int&&",
+      "const int&"
+    ],
+    "key": "B",
+    "solution": "For an unparenthesized variable name, decltype gives the variable's declared type, so T1 is int. (x) is an lvalue expression of type int rather than a plain name, and decltype of an lvalue expression gives T&, so T2 is int&. This matters for decltype(auto) return types, where return (x); returns a reference."
+  },
+  {
+    "id": "tft-0070",
+    "category": "Move semantics",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What does the standard guarantee about a after this code?",
+    "code": "std::string a = \"temperature sensor\";\nstd::string b = std::move(a);",
+    "options": [
+      "a is empty",
+      "a must not be used again, not even assigned to",
+      "a is in a valid but unspecified state",
+      "a still holds \"temperature sensor\""
+    ],
+    "key": "C",
+    "solution": "The std::string move constructor leaves the source in a valid state with an unspecified value. You can destroy a, assign to it, or clear it and reuse it. Do not assume it is empty, even though implementations commonly leave it empty. Call a.clear() first if you need a known value."
+  },
+  {
+    "id": "tft-0071",
+    "category": "Concurrency",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "What does main print?",
+    "code": "thread_local int counter = 0;\nvoid work() { ++counter; }\nint main() {\n    std::thread t1(work);\n    std::thread t2(work);\n    work();\n    t1.join();\n    t2.join();\n    std::cout << counter;\n}",
+    "options": [
+      "3",
+      "0",
+      "Undefined behavior because of a data race",
+      "1"
+    ],
+    "key": "D",
+    "solution": "Each thread has its own instance of a thread_local variable. main's call to work() increments main's counter to 1. t1 and t2 increment their own copies, which are destroyed when those threads exit. No object is shared, so there is no data race."
+  },
+  {
+    "id": "tft-0072",
+    "category": "Containers",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is the type of x?",
+    "code": "std::vector<bool> v{true, false};\nauto x = v[0];",
+    "options": [
+      "std::vector<bool>::reference",
+      "bool",
+      "bool&",
+      "const bool&"
+    ],
+    "key": "A",
+    "solution": "std::vector<bool> is a specialization that packs its values as bits, so operator[] cannot return bool&. It returns a proxy of type std::vector<bool>::reference, and auto deduces the proxy. Assigning x = false therefore changes v[0], and x dangles if v is destroyed. Write bool x = v[0]; to get a copy."
+  },
+  {
+    "id": "tft-0073",
+    "category": "Containers",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is v.size() after this code?",
+    "code": "std::vector<int> v{1, 2, 3, 2, 4};\nauto it = std::remove(v.begin(), v.end(), 2);",
+    "options": [
+      "3",
+      "4",
+      "Unspecified",
+      "5"
+    ],
+    "key": "D",
+    "solution": "std::remove moves the kept elements to the front and returns the new logical end. An algorithm that only has iterators cannot change a container's size, so v.size() is still 5. The elements from it to the end have valid but unspecified values. Follow with v.erase(it, v.end()), or use std::erase(v, 2) in C++20."
+  },
+  {
+    "id": "tft-0074",
+    "category": "Containers",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "Which loop correctly erases every entry with an even key from std::map<int, int> m?",
+    "code": "",
+    "options": [
+      "for (auto it = m.begin(); it != m.end(); ++it) { if (it->first % 2 == 0) m.erase(it); }",
+      "for (auto& kv : m) { if (kv.first % 2 == 0) m.erase(kv.first); }",
+      "for (auto it = m.begin(); it != m.end(); ) { if (it->first % 2 == 0) it = m.erase(it); else ++it; }",
+      "m.erase(std::remove_if(m.begin(), m.end(), [](const auto& kv) { return kv.first % 2 == 0; }), m.end());"
+    ],
+    "key": "C",
+    "solution": "Erasing a map element invalidates only iterators to that element, so the loop must never increment an erased iterator. Since C++11, map::erase(iterator) returns an iterator to the next element, and the correct loop uses it. The other two loops keep using an invalidated iterator, which is undefined behavior. std::remove_if does not compile for a map because its elements have a const key and cannot be assigned. In C++20, std::erase_if(m, pred) does this in one call."
+  },
+  {
+    "id": "tft-0075",
+    "category": "Containers",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "What happens with this code?",
+    "code": "const std::map<std::string, int> m{{\"a\", 1}};\nint x = m[\"b\"];",
+    "options": [
+      "x is 0",
+      "The code is ill-formed",
+      "std::out_of_range is thrown",
+      "Undefined behavior"
+    ],
+    "key": "B",
+    "solution": "map::operator[] inserts a value-initialized element when the key is missing, so it is not a const member function and cannot be called on a const map. To read from a const map, use m.at(\"b\"), which throws std::out_of_range here, or m.find(\"b\"). C++20 also adds m.contains(\"b\")."
+  },
+  {
+    "id": "tft-0076",
+    "category": "RAII",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What does p hold after the last line?",
+    "code": "std::weak_ptr<int> w;\n{\n    auto s = std::make_shared<int>(42);\n    w = s;\n}\nauto p = w.lock();",
+    "options": [
+      "A std::shared_ptr to the int 42",
+      "A dangling pointer to the destroyed int",
+      "Nothing, because lock() throws std::bad_weak_ptr",
+      "An empty std::shared_ptr<int>"
+    ],
+    "key": "D",
+    "solution": "s is the last owner, so the int is destroyed when s goes out of scope. The weak_ptr only observes the control block. lock() on an expired weak_ptr returns an empty shared_ptr, which you can test with if (p). Constructing std::shared_ptr<int>(w) from an expired weak_ptr throws std::bad_weak_ptr instead."
+  },
+  {
+    "id": "tft-0077",
+    "category": "RAII",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is the value of n?",
+    "code": "auto a = std::make_shared<int>(1);\nauto b = a;\nstd::shared_ptr<int> c = std::move(b);\nlong n = a.use_count();",
+    "options": [
+      "1",
+      "2",
+      "3",
+      "0"
+    ],
+    "key": "B",
+    "solution": "a and b share ownership, so the count is 2. Moving b into c transfers b's ownership rather than adding an owner: b becomes empty and the count stays 2 (a and c). In multithreaded code, use_count() can be out of date as soon as it is read, so do not use it for synchronization."
+  },
+  {
+    "id": "tft-0078",
+    "category": "RAII",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "If std::fopen fails and returns nullptr, what happens when file is destroyed?",
+    "code": "struct FileCloser {\n    void operator()(std::FILE* f) const noexcept { std::fclose(f); }\n};\nstd::unique_ptr<std::FILE, FileCloser> file(std::fopen(\"missing.cfg\", \"r\"));",
+    "options": [
+      "FileCloser is called with nullptr",
+      "The unique_ptr constructor throws because the pointer is null",
+      "The code is ill-formed because a custom deleter must be a function pointer",
+      "The deleter is not called"
+    ],
+    "key": "D",
+    "solution": "The unique_ptr destructor calls the deleter only when get() != nullptr, and reset() follows the same rule. That matters here, because passing a null pointer to std::fclose is undefined behavior. Check if (file) before using the handle."
+  },
+  {
+    "id": "tft-0079",
+    "category": "Concurrency",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What happens when fut is destroyed at the end of run()?",
+    "code": "void work();   // takes several seconds\n\nvoid run() {\n    auto fut = std::async(std::launch::async, work);\n}   // fut is destroyed here",
+    "options": [
+      "The task is detached and keeps running in the background",
+      "std::terminate is called because the result was never retrieved",
+      "The running task is cancelled",
+      "The destructor blocks until work() has finished"
+    ],
+    "key": "D",
+    "solution": "When a std::future holds the last reference to the shared state of a std::async call with launch::async, its destructor blocks until the task completes. So run() does not return until work() finishes. The same happens when std::async is called without storing the future, because the temporary future is destroyed at the end of the statement. Futures obtained from std::promise or std::packaged_task do not block in their destructors."
+  },
+  {
+    "id": "tft-0080",
+    "category": "Concurrency",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "What does the standard say about the second call to f.get()?",
+    "code": "std::future<int> f = std::async(std::launch::async, [] { return 7; });\nint a = f.get();\nint b = f.get();",
+    "options": [
+      "The behavior is undefined; implementations are encouraged to throw std::future_error",
+      "It returns 7 again",
+      "It blocks forever",
+      "It returns a value-initialized int, 0"
+    ],
+    "key": "A",
+    "solution": "get() moves the result out and releases the shared state, so f.valid() is false afterwards. Calling get() on a future with no shared state is undefined behavior. The standard encourages implementations to detect this and throw std::future_error with std::future_errc::no_state, which is what libstdc++ does. Use std::shared_future if the result needs to be read more than once."
+  },
+  {
+    "id": "tft-0081",
+    "category": "Concurrency",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "Two threads each run the statement below 1000 times. Which statement is correct?",
+    "code": "std::atomic<int> x{0};\n\n// executed by each thread:\nx = x + 1;",
+    "options": [
+      "The load and the store are each atomic, but updates can be lost, so x can end below 2000",
+      "Each statement is one atomic read-modify-write, so x always ends at 2000",
+      "It is a data race, so the behavior is undefined",
+      "The statement is ill-formed for std::atomic"
+    ],
+    "key": "A",
+    "solution": "x + 1 performs an atomic load, and the assignment performs a separate atomic store. Another thread's increment can happen between the two and then be overwritten, so updates can be lost. Every access is atomic, so there is no data race and the behavior is defined. Use ++x, x += 1 or x.fetch_add(1), which are single atomic read-modify-write operations."
+  },
+  {
+    "id": "tft-0082",
+    "category": "Concurrency",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What happens when a thread calls f()?",
+    "code": "std::mutex m;\n\nvoid g() { std::lock_guard<std::mutex> lk(m); }\n\nvoid f() {\n    std::lock_guard<std::mutex> lk(m);\n    g();\n}",
+    "options": [
+      "The behavior is undefined; in practice it usually deadlocks",
+      "g() acquires the lock again because the same thread already owns it",
+      "std::lock_guard detects the recursion and skips locking",
+      "std::system_error is always thrown"
+    ],
+    "key": "A",
+    "solution": "std::mutex is not recursive. Calling lock() when the calling thread already owns the mutex violates a precondition, so the behavior is undefined. An implementation may detect it and throw std::system_error with resource_deadlock_would_occur, but on Linux it typically just deadlocks. Restructure the code so the lock is taken only once, for example by moving the work into a helper that expects the caller to hold the lock. Treat std::recursive_mutex as a last resort."
+  },
+  {
+    "id": "tft-0083",
+    "category": "Modern C++",
+    "difficulty": "Beginner",
+    "standard": "C++17+",
+    "prompt": "What is p.first after this code?",
+    "code": "std::pair<int, int> p{1, 2};\nauto [a, b] = p;\na = 10;",
+    "options": [
+      "10",
+      "1",
+      "The code is ill-formed",
+      "Undefined behavior"
+    ],
+    "key": "B",
+    "solution": "auto [a, b] = p; first copies p into a hidden object, and a and b name the members of that copy. Assigning to a changes the copy, not p, so p.first stays 1. Write auto& [a, b] = p; to bind to p itself."
+  },
+  {
+    "id": "tft-0084",
+    "category": "Modern C++",
+    "difficulty": "Intermediate",
+    "standard": "C++17+",
+    "prompt": "Which statement about accessing the empty optional o is correct?",
+    "code": "std::optional<int> o;   // empty",
+    "options": [
+      "*o and o.value() both throw std::bad_optional_access",
+      "o.value() throws std::bad_optional_access; *o has undefined behavior",
+      "*o and o.value() both return 0",
+      "*o throws std::bad_optional_access; o.value() has undefined behavior"
+    ],
+    "key": "B",
+    "solution": "value() checks whether a value is present and throws std::bad_optional_access if not. operator* does no check, and using it on an empty optional is undefined behavior. Use *o only after testing o or o.has_value(), and use o.value_or(0) when you want a fallback."
+  },
+  {
+    "id": "tft-0085",
+    "category": "Modern C++",
+    "difficulty": "Intermediate",
+    "standard": "C++17+",
+    "prompt": "What does v hold?",
+    "code": "std::variant<int, std::string> v;",
+    "options": [
+      "An int with value 0",
+      "Nothing, because it is valueless",
+      "An empty std::string",
+      "Nothing; the declaration is ill-formed without an initializer"
+    ],
+    "key": "A",
+    "solution": "A default-constructed variant holds a value-initialized object of its first alternative, so v.index() is 0 and std::get<int>(v) is 0. If the first alternative has no default constructor, the variant cannot be default-constructed; put std::monostate first if you need an empty state. valueless_by_exception() becomes true only after an exception is thrown while the variant changes its alternative."
+  },
+  {
+    "id": "tft-0086",
+    "category": "Templates",
+    "difficulty": "Advanced",
+    "standard": "C++17+",
+    "prompt": "What is the value of r?",
+    "code": "template <class... Ts>\nint diff(Ts... xs) {\n    return (xs - ...);\n}\nint r = diff(10, 4, 3);",
+    "options": [
+      "3",
+      "9",
+      "17",
+      "The fold expression is ill-formed"
+    ],
+    "key": "B",
+    "solution": "(xs - ...) is a unary right fold, which expands to 10 - (4 - 3) = 9. The left fold (... - xs) would expand to (10 - 4) - 3 = 3. With a non-associative operator such as -, the direction of the fold changes the result."
+  },
+  {
+    "id": "tft-0087",
+    "category": "Templates",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What happens with the call max_of(1, 2.5)?",
+    "code": "template <class T>\nT max_of(T a, T b) { return a > b ? a : b; }\n\nauto r = max_of(1, 2.5);",
+    "options": [
+      "r is 2.5, as a double",
+      "r is 2, as an int",
+      "Undefined behavior",
+      "The call is ill-formed"
+    ],
+    "key": "D",
+    "solution": "T is deduced separately from each argument: int from 1 and double from 2.5. The deductions conflict, and template argument deduction does not consider implicit conversions, so deduction fails and there is no viable function. Write max_of<double>(1, 2.5) or pass arguments of the same type. std::max(1, 2.5) fails for the same reason."
+  },
+  {
+    "id": "tft-0088",
+    "category": "Type safety",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "Which declaration is ill-formed?",
+    "code": "",
+    "options": [
+      "int a(2.5);",
+      "int b = 2.5;",
+      "int c{2.5};",
+      "double d{2};"
+    ],
+    "key": "C",
+    "solution": "Brace initialization rejects narrowing conversions, and converting double to int is narrowing, so int c{2.5}; is ill-formed. a and b compile, and both truncate to 2. d is fine: converting int to double is not narrowing when the source is a constant expression whose value the double represents exactly."
+  },
+  {
+    "id": "tft-0089",
+    "category": "Error handling",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What happens when this program runs?",
+    "code": "struct S {\n    ~S() { throw 1; }\n};\n\nint main() {\n    try {\n        S s;\n    } catch (int) {\n        std::cout << \"caught\";\n    }\n}",
+    "options": [
+      "It prints caught",
+      "std::terminate is called",
+      "The code is ill-formed",
+      "The exception is silently discarded"
+    ],
+    "key": "B",
+    "solution": "Since C++11, a destructor is implicitly noexcept unless it is declared noexcept(false) or a base or member destructor can throw. The exception tries to leave a noexcept function, so std::terminate is called before the handler is reached. GCC warns about this. Destructors should report failures without throwing."
+  },
+  {
+    "id": "tft-0090",
+    "category": "Error handling",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "What does this code print?",
+    "code": "struct Base { virtual ~Base() = default; };\nstruct Derived : Base {};\n\ntry {\n    try {\n        throw Derived{};\n    } catch (Base& e) {\n        throw e;\n    }\n} catch (Derived&) {\n    std::cout << \"Derived\";\n} catch (Base&) {\n    std::cout << \"Base\";\n}",
+    "options": [
+      "Base",
+      "Derived",
+      "std::terminate is called",
+      "The code is ill-formed"
+    ],
+    "key": "A",
+    "solution": "throw e; throws a new exception object, copy-initialized from e using e's static type, Base. The Derived part is sliced off, so the outer catch (Derived&) does not match. A bare throw; rethrows the original exception object unchanged and would print Derived."
+  },
+  {
+    "id": "tft-0091",
+    "category": "Linux systems",
+    "difficulty": "Intermediate",
+    "standard": "POSIX",
+    "prompt": "A process has four running threads, and one of them calls fork(). How many threads does the child process start with?",
+    "code": "",
+    "options": [
+      "Four: copies of all the threads",
+      "Zero until the child calls exec()",
+      "One: a copy of the thread that called fork()",
+      "It depends on whether the other threads are joinable"
+    ],
+    "key": "C",
+    "solution": "POSIX fork() creates the child with a single thread, a copy of the thread that called it. Any mutex another thread held at that moment stays locked in the child, and no thread is left to unlock it. So in a multithreaded program, the child should call only async-signal-safe functions until it calls exec()."
+  },
+  {
+    "id": "tft-0092",
+    "category": "Linux systems",
+    "difficulty": "Intermediate",
+    "standard": "POSIX",
+    "prompt": "By default, what happens when a process calls write() on a pipe whose read end has been closed by every reader?",
+    "code": "",
+    "options": [
+      "write() blocks until a reader opens the pipe",
+      "write() returns 0",
+      "The process receives SIGPIPE, which terminates it by default; if SIGPIPE is ignored, write() fails with EPIPE",
+      "The data is discarded and write() reports success"
+    ],
+    "key": "C",
+    "solution": "Writing to a pipe or FIFO that has no readers sends SIGPIPE to the writing thread, and the default action terminates the process. Servers therefore usually ignore SIGPIPE or, for sockets, pass MSG_NOSIGNAL to send(). write() then returns -1 with errno set to EPIPE, and the code must handle that error."
+  },
+  {
+    "id": "tft-0093",
+    "category": "Linux systems",
+    "difficulty": "Intermediate",
+    "standard": "Linux",
+    "prompt": "Two processes map the same file with mmap(nullptr, len, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0). Process A then writes to its mapping. Who sees the change?",
+    "code": "",
+    "options": [
+      "Process B and the file both see it immediately",
+      "Process B sees it, and the file is updated after msync()",
+      "Nobody, because the write raises SIGSEGV on a MAP_PRIVATE mapping",
+      "Only process A: the write goes to A's private copy-on-write page"
+    ],
+    "key": "D",
+    "solution": "MAP_PRIVATE creates a copy-on-write mapping. The first write to a page gives process A its own private copy of that page, so the change reaches neither other mappings nor the underlying file. Use MAP_SHARED when changes must be visible to other processes and carried through to the file; msync() controls when they are written to storage."
+  },
+  {
+    "id": "tft-0094",
+    "category": "Embedded C++",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "status points to a memory-mapped hardware register. May the compiler combine the two reads of *status into one?",
+    "code": "volatile std::uint32_t* const status =\n    reinterpret_cast<volatile std::uint32_t*>(0x40021000);\n\nstd::uint32_t first  = *status;\nstd::uint32_t second = *status;",
+    "options": [
+      "Yes, because nothing writes to *status between the reads",
+      "Only at -O0; optimized builds may merge them",
+      "Yes, unless the register is wrapped in std::atomic",
+      "No: every access through a volatile glvalue must actually be performed"
+    ],
+    "key": "D",
+    "solution": "Accesses through volatile glvalues are part of a program's observable behavior, so the compiler must perform both reads, in order, and cannot reuse the first value. Memory-mapped registers need exactly this, because the hardware can change the value or react to the read. volatile does not make an access atomic or order it with respect to other threads; std::atomic does that."
+  },
+  {
+    "id": "tft-0095",
+    "category": "Embedded C++",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "unsigned int is 32 bits and n is 32 at run time. What is the behavior of the shift?",
+    "code": "std::uint32_t mask = 1u << n;",
+    "options": [
+      "mask is 0",
+      "mask is 1",
+      "The result is implementation-defined",
+      "Undefined behavior"
+    ],
+    "key": "D",
+    "solution": "Shifting by a count greater than or equal to the bit width of the promoted left operand is undefined behavior. x86 and AArch64 shift instructions reduce the count modulo 32, so you often see 1 there, while 32-bit ARM uses the low byte of the count and gives 0. Neither result is guaranteed. Guard the count: n < 32 ? (1u << n) : 0u."
+  },
+  {
+    "id": "tft-0096",
+    "category": "Embedded C++",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is the value of i?",
+    "code": "char c = '\\xFF';\nint i = c;",
+    "options": [
+      "-1 where plain char is signed (x86-64 Linux), 255 where it is unsigned (AArch64 Linux)",
+      "Always -1",
+      "Always 255",
+      "Undefined behavior"
+    ],
+    "key": "A",
+    "solution": "Whether plain char is signed is implementation-defined, and ABIs differ: it is signed on x86-64 Linux and unsigned on ARM and AArch64 Linux. The same byte therefore reads as -1 on one platform and 255 on the other. Use unsigned char or std::uint8_t for raw bytes. GCC's -fsigned-char and -funsigned-char select either behavior."
+  },
+  {
+    "id": "tft-0097",
+    "category": "Memory",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "What is the behavior of this code?",
+    "code": "int* data = new int[10];\ndelete data;",
+    "options": [
+      "Only the first element is freed",
+      "It is equivalent to delete[] because int is trivial",
+      "The code is ill-formed",
+      "Undefined behavior"
+    ],
+    "key": "D",
+    "solution": "Memory from new[] must be released with delete[], and memory from new with delete. Mixing them is undefined behavior, even for trivial types such as int, where it may appear to work. AddressSanitizer reports it as alloc-dealloc-mismatch. Using std::vector<int> or std::unique_ptr<int[]> picks the right form automatically."
+  },
+  {
+    "id": "tft-0098",
+    "category": "Memory",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "Widget has a non-trivial destructor. How should the lifetime of *p be ended?",
+    "code": "alignas(Widget) unsigned char buf[sizeof(Widget)];\nWidget* p = new (buf) Widget;",
+    "options": [
+      "Call p->~Widget(), or std::destroy_at(p) in C++17",
+      "delete p;",
+      "std::free(buf);",
+      "Nothing; the destructor runs automatically when buf goes out of scope"
+    ],
+    "key": "A",
+    "solution": "Placement new constructs an object in existing storage without allocating anything, so delete p would try to free memory that new never allocated. End the lifetime explicitly with p->~Widget() or std::destroy_at(p), before the storage is reused or goes out of scope. Releasing buf, or letting it go out of scope, does not run the destructor."
+  },
+  {
+    "id": "tft-0099",
+    "category": "Memory layout",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "What does the standard say about sizeof(Empty)?",
+    "code": "struct Empty {};",
+    "options": [
+      "It is 0",
+      "It is at least 1, and 1 on mainstream compilers",
+      "It is sizeof(void*)",
+      "It is implementation-defined and may be 0"
+    ],
+    "key": "B",
+    "solution": "Every complete object has a non-zero size, so distinct objects, including the elements of an array of Empty, have distinct addresses. sizeof(Empty) is therefore at least 1, and mainstream compilers make it exactly 1. As a base class, an empty class usually takes no space at all (the empty base optimization), and C++20's [[no_unique_address]] gives data members the same benefit."
+  },
+  {
+    "id": "tft-0100",
+    "category": "Memory layout",
+    "difficulty": "Advanced",
+    "standard": "C++20+",
+    "prompt": "With GCC or Clang on x86-64 Linux, what is sizeof(S)?",
+    "code": "struct Empty {};\nstruct S {\n    [[no_unique_address]] Empty e;\n    int x;\n};",
+    "options": [
+      "8",
+      "5",
+      "4",
+      "1"
+    ],
+    "key": "C",
+    "solution": "[[no_unique_address]] lets an empty member share its address with another member, so e takes no storage and S is just the size of its int: 4 bytes. Without the attribute, e needs 1 byte and alignment padding makes S 8 bytes. MSVC ignores this attribute; there you need [[msvc::no_unique_address]]."
+  },
+  {
+    "id": "tft-0101",
+    "category": "Object lifetime",
+    "difficulty": "Advanced",
+    "standard": "C++11 to C++20",
+    "prompt": "Under C++20 rules, what is wrong with this loop?",
+    "code": "struct Config {\n    std::string name_;\n    const std::string& name() const { return name_; }\n};\nConfig load();\n\nfor (char c : load().name()) {\n    std::cout << c;\n}",
+    "options": [
+      "Nothing: the range-based for keeps the Config temporary alive",
+      "It is ill-formed because a range-based for needs an lvalue",
+      "It copies the string, so it is only slow",
+      "The Config temporary is destroyed before the loop body runs, so the loop reads a dangling reference"
+    ],
+    "key": "D",
+    "solution": "The range-based for expands to auto&& __range = load().name();. Lifetime extension applies only to a temporary bound directly to the reference, not to the Config temporary on which name() is called. That temporary is destroyed at the end of the initializer, so the loop iterates over a destroyed string. C++23 (P2718) extends the lifetime of every temporary in the range initializer until the loop ends. Before C++23, store the object first: auto cfg = load(); for (char c : cfg.name())."
+  },
+  {
+    "id": "tft-0102",
+    "category": "Object lifetime",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "Logger and Config have non-trivial constructors, and the globals are defined in different source files. What does the standard guarantee about the order in which they are constructed?",
+    "code": "// logger.cpp\nLogger g_logger;\n\n// config.cpp\nextern Logger g_logger;\nConfig g_config(g_logger);   // Config's constructor uses the logger",
+    "options": [
+      "g_logger is constructed first, because g_config depends on it",
+      "g_logger is constructed first if logger.cpp comes first on the link line",
+      "Nothing: the order of dynamic initialization across translation units is unspecified",
+      "The code is ill-formed"
+    ],
+    "key": "C",
+    "solution": "Dynamic initialization of non-local variables is ordered only within a single translation unit. Across translation units the order is unspecified, so g_config may use g_logger before it is constructed; this is the static initialization order fiasco. Link order often decides it in practice, but nothing guarantees it. Use a function that returns a reference to a function-local static (construct on first use), or, if the object can be constant-initialized, declare it constexpr or (in C++20) constinit."
+  },
+  {
+    "id": "tft-0103",
+    "category": "Core C++",
+    "difficulty": "Advanced",
+    "standard": "C++17+",
+    "prompt": "What does the last line print under C++17 rules?",
+    "code": "int f() { std::cout << 'f'; return 1; }\nint g() { std::cout << 'g'; return 2; }\n\nstd::cout << f() << g();",
+    "options": [
+      "fg12",
+      "f1g2",
+      "gf12",
+      "The output is unspecified"
+    ],
+    "key": "B",
+    "solution": "C++17 sequences the left operand of << before the right one. The expression is (std::cout << f()) << g(), so f() is called and 1 is written before g() is called, giving f1g2. Before C++17, the compiler could call g() before f(), so outputs such as gf12 were allowed."
+  },
+  {
+    "id": "tft-0104",
+    "category": "Core C++",
+    "difficulty": "Intermediate",
+    "standard": "C++17+",
+    "prompt": "f() prints f and g() prints g. What does the standard guarantee about the output of h(f(), g())?",
+    "code": "int f() { std::cout << 'f'; return 1; }\nint g() { std::cout << 'g'; return 2; }\nvoid h(int, int) {}\n\nh(f(), g());",
+    "options": [
+      "It prints fg",
+      "It prints fg or gf; the order is unspecified",
+      "It prints gf",
+      "The behavior is undefined"
+    ],
+    "key": "B",
+    "solution": "Function arguments are evaluated in an unspecified order. Function calls never interleave with each other, and since C++17 (P0145) the initialization of each parameter, including all its subexpressions, is indeterminately sequenced with respect to the others. So the output is fg or gf, and compilers differ in practice. If the order matters, evaluate the arguments into named variables before the call."
+  },
+  {
+    "id": "tft-0105",
+    "category": "Core C++",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "What is n on x86-64 Linux?",
+    "code": "void f(int arr[10]) {\n    std::size_t n = sizeof(arr);\n}",
+    "options": [
+      "40",
+      "10",
+      "The code is ill-formed",
+      "8, the size of an int*"
+    ],
+    "key": "D",
+    "solution": "A function parameter declared as an array is adjusted to a pointer, so arr is an int* and sizeof gives the size of a pointer, 8 bytes on x86-64. The 10 is ignored. GCC warns about this with -Wsizeof-array-argument. Pass a std::span<int> (C++20), a reference to an array, or a separate size."
+  },
+  {
+    "id": "tft-0106",
+    "category": "Core C++",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "What are q and r?",
+    "code": "int q = -7 / 2;\nint r = -7 % 2;",
+    "options": [
+      "q is -3 and r is -1",
+      "q is -4 and r is 1",
+      "q is -3 and r is 1",
+      "Both results are implementation-defined"
+    ],
+    "key": "A",
+    "solution": "Since C++11, integer division truncates toward zero, so -7 / 2 is -3. The remainder satisfies (a / b) * b + a % b == a, which makes -7 % 2 equal to -1. The remainder takes the sign of the dividend, so x % 2 == 1 is not a reliable odd test for negative x; use x % 2 != 0."
+  },
+  {
+    "id": "tft-0107",
+    "category": "Const correctness",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "Does this class compile?",
+    "code": "class Cache {\n    mutable int hits_ = 0;\npublic:\n    int hits() const { return ++hits_; }\n};",
+    "options": [
+      "No: a const member function cannot modify any member",
+      "Only if hits_ is static",
+      "Yes: a mutable member can be modified in a const member function",
+      "It compiles, but calling hits() is undefined behavior"
+    ],
+    "key": "C",
+    "solution": "A mutable member is never const, even inside a const object, so a const member function may modify it. It is intended for state that does not affect the object's observable value, such as caches, counters and mutexes. If the object is shared between threads, a const member function that changes mutable state still needs synchronization, for example a mutable std::mutex or an atomic member."
+  },
+  {
+    "id": "tft-0108",
+    "category": "Move semantics",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "What are a and b?",
+    "code": "struct S {\n    int f() &  { return 1; }\n    int f() && { return 2; }\n};\nS s;\nint a = s.f();\nint b = S{}.f();",
+    "options": [
+      "Both are 1",
+      "Both are 2",
+      "The overloads are ambiguous",
+      "a is 1 and b is 2"
+    ],
+    "key": "D",
+    "solution": "The & and && ref-qualifiers overload a member function on the value category of the object. s is an lvalue and selects f() &; S{} is a prvalue and selects f() &&. The standard library uses this pattern: for example, std::move(opt).value() moves the contained value out of a std::optional instead of copying it."
+  },
+  {
+    "id": "tft-0109",
+    "category": "Const correctness",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is the behavior of this code?",
+    "code": "const int x = 10;\nint* p = const_cast<int*>(&x);\n*p = 20;",
+    "options": [
+      "x becomes 20",
+      "Undefined behavior",
+      "The code is ill-formed",
+      "*p reads 20, while x is guaranteed to stay 10"
+    ],
+    "key": "B",
+    "solution": "const_cast removes const only from the type used to access an object. Modifying an object that was defined const is undefined behavior, no matter how you reach it. In practice the compiler may already have replaced x with the constant 10 or placed it in read-only memory, so you might see 10, 20 or a crash. Writing through the result of a const_cast is safe only if the original object is not const."
+  },
+  {
+    "id": "tft-0110",
+    "category": "Type safety",
+    "difficulty": "Intermediate",
+    "standard": "C++20+",
+    "prompt": "Assume float and std::uint32_t are both 4 bytes. Which expression is a well-defined way to get the bit pattern of the float f as a std::uint32_t?",
+    "code": "",
+    "options": [
+      "*reinterpret_cast<std::uint32_t*>(&f)",
+      "std::bit_cast<std::uint32_t>(f)",
+      "static_cast<std::uint32_t>(f)",
+      "Write f into one member of a union, then read the other member"
+    ],
+    "key": "B",
+    "solution": "std::bit_cast copies the object representation into a new object of the target type, and it is usable in constant expressions. Reading a float through a std::uint32_t* breaks the aliasing rules and is undefined behavior. Reading a union member that is not the active member is also undefined behavior in C++, although GCC documents that it supports it. static_cast converts the value, so 1.5f becomes 1. Before C++20, use std::memcpy into a std::uint32_t."
+  },
+  {
+    "id": "tft-0111",
+    "category": "Type safety",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is b?",
+    "code": "struct Base { virtual ~Base() = default; };\nstruct A : Base {};\nstruct B : Base {};\n\nA a;\nBase* p = &a;\nB* b = dynamic_cast<B*>(p);",
+    "options": [
+      "A null pointer",
+      "Nothing: std::bad_cast is thrown",
+      "Undefined behavior",
+      "A pointer to a, treated as a B"
+    ],
+    "key": "A",
+    "solution": "dynamic_cast checks the dynamic type at run time. *p is an A, not a B, so the pointer form returns a null pointer. The reference form, dynamic_cast<B&>(*p), throws std::bad_cast instead. static_cast<B*>(p) would compile, but the cast itself has undefined behavior. dynamic_cast needs a polymorphic source type, which the virtual destructor provides."
+  },
+  {
+    "id": "tft-0112",
+    "category": "Templates",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "int has no member function name(). Does this code compile?",
+    "code": "template <class T>\nstruct Box {\n    T value;\n    void print() const { std::cout << value.name(); }\n};\n\nBox<int> b{5};",
+    "options": [
+      "No: Box<int> is ill-formed because print() calls value.name()",
+      "Yes, but reading b.value is undefined behavior",
+      "Yes: the body of print() is instantiated only if print() is used",
+      "No: templates must constrain T with a concept"
+    ],
+    "key": "C",
+    "solution": "Implicitly instantiating a class template instantiates the declarations of its member functions, but not their definitions. The body of Box<int>::print is instantiated only if print() is used, so this compiles, and an error appears only when b.print() is called. Standard containers rely on this: std::vector<T> works with a move-only T as long as you do not call members that copy. An explicit instantiation, template struct Box<int>;, instantiates every member and would fail."
+  },
+  {
+    "id": "tft-0113",
+    "category": "Templates",
+    "difficulty": "Intermediate",
+    "standard": "C++14+",
+    "prompt": "Which of these is ill-formed?",
+    "code": "",
+    "options": [
+      "A partial specialization of a function template",
+      "A full (explicit) specialization of a function template",
+      "A partial specialization of a class template",
+      "Two overloaded function templates with the same name"
+    ],
+    "key": "A",
+    "solution": "Function templates can be fully specialized and overloaded, but not partially specialized: template <class T> void f<T*>(T*) is ill-formed. Write an overload such as template <class T> void f(T*) instead, or forward to a class template that you partially specialize. Class templates and, since C++14, variable templates can be partially specialized."
+  },
+  {
+    "id": "tft-0114",
+    "category": "Templates",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "What happens with the call consume(data)?",
+    "code": "template <class T>\nvoid consume(std::vector<T>&& v);\n\nstd::vector<int> data{1, 2, 3};\nconsume(data);",
+    "options": [
+      "T is deduced as int and data is moved from",
+      "It is ill-formed: std::vector<T>&& is an rvalue reference and cannot bind to the lvalue data",
+      "T is deduced as std::vector<int>&, as with a forwarding reference",
+      "data is copied into a temporary, which binds to v"
+    ],
+    "key": "B",
+    "solution": "A parameter is a forwarding reference only if it has the exact form T&&, where T is a template parameter of that function template. std::vector<T>&& is an ordinary rvalue reference, so it does not bind to an lvalue and the call fails. Call consume(std::move(data)), or take the parameter as T&& (constrained if needed) when lvalues should also be accepted."
+  },
+  {
+    "id": "tft-0115",
+    "category": "Move semantics",
+    "difficulty": "Beginner",
+    "standard": "C++14+",
+    "prompt": "What is the value of empty?",
+    "code": "auto p = std::make_unique<int>(5);\nauto q = std::move(p);\nbool empty = (p == nullptr);",
+    "options": [
+      "false, because p still points to the int",
+      "Unspecified, because p is in a valid but unspecified state",
+      "true, guaranteed by the standard",
+      "The code is ill-formed because a unique_ptr cannot be compared with nullptr"
+    ],
+    "key": "C",
+    "solution": "Most standard library types leave a moved-from object in a valid but unspecified state, but std::unique_ptr specifies more: its move constructor leaves the source equal to nullptr. q now owns the int and p is guaranteed to be null. std::shared_ptr gives the same guarantee."
+  },
+  {
+    "id": "tft-0116",
+    "category": "Move semantics",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is the effect of std::move in the return statement?",
+    "code": "std::vector<int> make() {\n    std::vector<int> v(1000);\n    return std::move(v);\n}",
+    "options": [
+      "It prevents copy elision (NRVO) and forces a move",
+      "It is needed, otherwise v would be copied",
+      "It makes the function return a dangling reference",
+      "The return statement is ill-formed"
+    ],
+    "key": "A",
+    "solution": "In return v;, a local variable is treated as an rvalue, so it is moved if the copy is not elided, and compilers usually elide it completely (NRVO). std::move(v) is not the name of a local variable, so NRVO cannot apply and a move constructor call is required. GCC and Clang warn about this with -Wpessimizing-move. Write return v; instead."
+  },
+  {
+    "id": "tft-0117",
+    "category": "Containers",
+    "difficulty": "Beginner",
+    "standard": "C++11+",
+    "prompt": "What are v1.size() and v2.size()?",
+    "code": "std::vector<int> v1(3, 5);\nstd::vector<int> v2{3, 5};",
+    "options": [
+      "3 and 3",
+      "2 and 2",
+      "3 and 2",
+      "2 and 3"
+    ],
+    "key": "C",
+    "solution": "Parentheses call the (count, value) constructor, so v1 holds 5, 5, 5. Braces prefer the std::initializer_list constructor whenever it is viable, so v2 holds the two elements 3 and 5. The same applies to std::vector<int> v(10) versus std::vector<int> v{10}."
+  },
+  {
+    "id": "tft-0118",
+    "category": "Containers",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "What is m[1] after the insert?",
+    "code": "std::map<int, std::string> m{{1, \"one\"}};\nm.insert({1, \"uno\"});",
+    "options": [
+      "\"uno\"",
+      "Nothing, because insert throws when the key already exists",
+      "\"one\"",
+      "The map now holds both values under key 1"
+    ],
+    "key": "C",
+    "solution": "insert, like emplace and try_emplace, does nothing when the key already exists, and the bool in the returned pair is false. m[1] is still \"one\". To overwrite, use m[1] = \"uno\" or C++17's m.insert_or_assign(1, \"uno\")."
+  },
+  {
+    "id": "tft-0119",
+    "category": "Containers",
+    "difficulty": "Advanced",
+    "standard": "C++11+",
+    "prompt": "After push_back, which of ref and it can still be used?",
+    "code": "std::deque<int> d{1, 2, 3};\nint& ref = d[0];\nauto it = d.begin();\nd.push_back(4);",
+    "options": [
+      "Both ref and it are still valid",
+      "ref is still valid, but it is invalidated",
+      "it is still valid, but ref is invalidated",
+      "Neither can be used"
+    ],
+    "key": "B",
+    "solution": "Inserting at either end of a std::deque invalidates all of its iterators, but not references or pointers to existing elements. Inserting at either end never moves existing elements; only the deque's internal map of blocks may be reallocated. So ref still refers to 1, while it must not be used. std::vector is different: a reallocation invalidates references as well."
+  },
+  {
+    "id": "tft-0120",
+    "category": "Concurrency",
+    "difficulty": "Intermediate",
+    "standard": "C++11+",
+    "prompt": "Among these types, which one does the standard require to be lock-free?",
+    "code": "",
+    "options": [
+      "std::atomic<bool>",
+      "std::atomic<int>",
+      "std::atomic_flag",
+      "std::atomic<void*>"
+    ],
+    "key": "C",
+    "solution": "Of the types listed, only std::atomic_flag is guaranteed to be lock-free; any std::atomic<T> specialization may be implemented with an internal lock. On mainstream 64-bit platforms the others are lock-free in practice, which you can check at compile time with std::atomic<T>::is_always_lock_free (C++17). C++20 adds std::atomic_signed_lock_free and std::atomic_unsigned_lock_free, which are also guaranteed to be lock-free. Lock-freedom matters, for example, for atomics used in signal handlers."
+  }
+]
