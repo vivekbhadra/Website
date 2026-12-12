@@ -87,7 +87,13 @@ final class TFTP_Frontend {
             'indexUrl' => home_url('/' . self::PARENT_PATH . '/'),
         ];
         if ($preview) {
-            $config['preview'] = ['total' => count($all)];
+            // Section names only (no questions), so the section list can be shown and lead to the subscribe panel.
+            $sections = [];
+            foreach ($all as $q) {
+                $s = (string) $q['section'];
+                if ($s !== '' && !in_array($s, $sections, true)) { $sections[] = $s; }
+            }
+            $config['preview'] = ['total' => count($all), 'sections' => $sections];
         } elseif (TFTP_Access::is_gated($t)) {
             // This visitor was let in: give the page a signed pass for its answer checks.
             $config['grant'] = TFTP_Access::grant($t['slug']);
@@ -141,9 +147,11 @@ final class TFTP_Frontend {
         $done_text = sprintf('To continue with the other %d questions, please subscribe. It is free, and you can unsubscribe at any time.', $more);
         $early_title = sprintf('Subscribe for free to unlock all %d questions', $total);
         $early_text = sprintf('Subscribers get all %d questions, each with an explanation after the answer. It is free, and you can unsubscribe at any time.', $total);
+        $filter_title = 'Practising by section is for subscribers';
+        $filter_text = sprintf('Choosing a section is available with a free subscription. Please subscribe to practise by section and unlock all %d questions. It is free, and you can unsubscribe at any time.', $total);
   ?>
-  <h3 class="tftp-gate-title" data-done="<?php echo esc_attr($done_title); ?>" data-early="<?php echo esc_attr($early_title); ?>"><?php echo esc_html($done_title); ?></h3>
-  <p class="tftp-gate-text" data-done="<?php echo esc_attr($done_text); ?>" data-early="<?php echo esc_attr($early_text); ?>"><?php echo esc_html($done_text); ?></p>
+  <h3 class="tftp-gate-title" data-done="<?php echo esc_attr($done_title); ?>" data-early="<?php echo esc_attr($early_title); ?>" data-filter="<?php echo esc_attr($filter_title); ?>"><?php echo esc_html($done_title); ?></h3>
+  <p class="tftp-gate-text" data-done="<?php echo esc_attr($done_text); ?>" data-early="<?php echo esc_attr($early_text); ?>" data-filter="<?php echo esc_attr($filter_text); ?>"><?php echo esc_html($done_text); ?></p>
   <?php if ($form !== '') : ?>
   <div class="tftp-gate-form"><?php echo $form; // phpcs:ignore WordPress.Security.EscapeOutput -- rendered by Jetpack's own blocks ?></div>
   <?php echo self::gate_fallback($form); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts ?>

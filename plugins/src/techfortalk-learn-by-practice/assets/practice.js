@@ -123,6 +123,7 @@
     var focusSel = this.pendingFocus;
     this.pendingFocus = null;
     this.body.textContent = '';
+    if (this.view !== 'gate') { this.gateReason = null; }
     this.body.appendChild(this.renderToolbar());
     if (this.view === 'summary') {
       this.body.appendChild(this.renderSummary());
@@ -163,6 +164,19 @@
         note.appendChild(button('tftp-btn tftp-primary tftp-preview-cta', 'Subscribe', function () { self.showGate(); }));
       }
       bar.appendChild(note);
+      // The section list is shown, but choosing a section is for subscribers: it opens the subscribe panel.
+      var names = this.preview.sections || [];
+      if (names.length > 1 && this.gateNode) {
+        var lock = el('select', 'tftp-select');
+        lock.setAttribute('aria-label', 'Section');
+        var all = el('option', null, 'All sections'); all.value = ''; lock.appendChild(all);
+        names.forEach(function (s) { var opt = el('option', null, s); opt.value = s; lock.appendChild(opt); });
+        lock.value = '';
+        lock.addEventListener('change', function () {
+          if (lock.value) { self.showGate('filter'); }
+        });
+        bar.appendChild(lock);
+      }
       bar.appendChild(this.renderProgress());
       return bar;
     }
@@ -246,9 +260,9 @@
 
   /* The panel says "you have finished" only when the free questions really are finished. */
   App.prototype.showGateNode = function () {
-    var done = this.previewDone() ? 'done' : 'early';
+    var done = this.gateReason === 'filter' ? 'filter' : this.previewDone() ? 'done' : 'early';
     Array.prototype.forEach.call(this.gateNode.querySelectorAll('[data-done][data-early]'), function (e) {
-      e.textContent = e.getAttribute('data-' + done);
+      e.textContent = e.getAttribute('data-' + done) || e.getAttribute('data-early');
     });
     this.gateNode.hidden = false;
     return this.gateNode;
@@ -269,7 +283,8 @@
     fb.hidden = shown(form) && shown(input);
   };
 
-  App.prototype.showGate = function () {
+  App.prototype.showGate = function (reason) {
+    this.gateReason = reason || null;
     this.view = 'gate';
     this.render();
     this.scrollIntoView();
