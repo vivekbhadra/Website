@@ -166,3 +166,8 @@ quota box with the Jetpack form) is confirmed working as of v1.2.5.
   before handing over. Say plainly what was tested and what was not.
 - Bump the plugin version for every release and keep earlier zips, so the
   user can roll back to the last working version.
+
+## Commits
+
+Never commit in Claude's name, and never add a Co-Authored-By line or any
+other AI attribution to commit messages or pull requests.
