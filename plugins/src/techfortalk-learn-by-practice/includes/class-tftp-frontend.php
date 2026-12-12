@@ -136,10 +136,14 @@ final class TFTP_Frontend {
         ob_start(); ?>
 <div class="tftp-gate" data-tftp-gate hidden>
   <p class="tftp-gate-badge">Free for subscribers</p>
-  <h3 class="tftp-gate-title"><?php echo esc_html(sprintf('Subscribe for free to unlock all %d questions', $total)); ?></h3>
-  <p class="tftp-gate-text"><?php echo esc_html(sprintf(
-      'You have seen the %d free questions. Subscribers get the other %d as well, each with an explanation after the answer. It is free, and you can unsubscribe at any time.',
-      $free, $more)); ?></p>
+  <?php
+        $done_title = sprintf('You have finished your %d free questions', $free);
+        $done_text = sprintf('To continue with the other %d, please subscribe. It is free, every question comes with an explanation, and you can unsubscribe at any time.', $more);
+        $early_title = sprintf('Subscribe for free to unlock all %d questions', $total);
+        $early_text = sprintf('Subscribers get all %d questions, each with an explanation after the answer. It is free, and you can unsubscribe at any time.', $total);
+  ?>
+  <h3 class="tftp-gate-title" data-done="<?php echo esc_attr($done_title); ?>" data-early="<?php echo esc_attr($early_title); ?>"><?php echo esc_html($done_title); ?></h3>
+  <p class="tftp-gate-text" data-done="<?php echo esc_attr($done_text); ?>" data-early="<?php echo esc_attr($early_text); ?>"><?php echo esc_html($done_text); ?></p>
   <?php if ($form !== '') : ?>
   <div class="tftp-gate-form"><?php echo $form; // phpcs:ignore WordPress.Security.EscapeOutput -- rendered by Jetpack's own blocks ?></div>
   <?php else : ?>

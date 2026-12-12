@@ -350,3 +350,5 @@
   .tftp .tftp-gate-form #subscribe-submit { width: 100% !important; margin: 0 !important; }
   .tftp .tftp-gate-form .wp-block-jetpack-subscriptions button[type="submit"] { width: 100% !important; margin: 0 !important; }
 }
+.tftp .tftp-gate-inline { margin-top: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
+.tftp .tftp-gate-inline .tftp-gate { max-width: none; margin: 0; }

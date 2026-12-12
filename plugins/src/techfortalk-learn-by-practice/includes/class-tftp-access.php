@@ -68,7 +68,7 @@ final class TFTP_Access {
     }
 
     /** How many questions a visitor who is not subscribed can try, by difficulty, in the order shown. */
-    const PREVIEW = ['Easy' => 2, 'Medium' => 2, 'Hard' => 1];
+    const PREVIEW = ['Easy' => 5];
 
     /**
      * The free sample of a subscriber-only topic: the first questions of each

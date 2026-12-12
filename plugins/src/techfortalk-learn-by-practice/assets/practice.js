@@ -134,6 +134,12 @@
       this.body.appendChild(empty);
     } else {
       this.body.appendChild(this.renderQuestion());
+      // Once every free question is answered, the subscribe panel appears under the question by itself.
+      if (this.previewDone()) {
+        var inline = el('div', 'tftp-card-q tftp-gate-view tftp-gate-inline');
+        inline.appendChild(this.showGateNode());
+        this.body.appendChild(inline);
+      }
     }
     if (focusSel) {
       var f = this.body.querySelector(focusSel);
@@ -147,7 +153,7 @@
       var note = el('div', 'tftp-preview-note');
       note.appendChild(el('span', null, 'Free preview: ' + this.all.length + ' of ' + this.preview.total +
         ' questions. Subscribe for free to unlock the rest.'));
-      if (this.view !== 'gate') {
+      if (this.view !== 'gate' && !this.previewDone()) {
         note.appendChild(button('tftp-btn tftp-primary tftp-preview-cta', 'Subscribe', function () { self.showGate(); }));
       }
       bar.appendChild(note);
@@ -216,8 +222,7 @@
   App.prototype.renderGate = function () {
     var self = this, box = el('div', 'tftp-card-q tftp-gate-view');
     if (this.gateNode) {
-      this.gateNode.hidden = false;
-      box.appendChild(this.gateNode);
+      box.appendChild(this.showGateNode());
     }
     var nav = el('div', 'tftp-nav'), g = el('div', 'tftp-nav-group');
     g.appendChild(button('tftp-btn', 'Back to the free questions', function () {
@@ -227,6 +232,20 @@
     nav.appendChild(g);
     box.appendChild(nav);
     return box;
+  };
+
+  App.prototype.previewDone = function () {
+    return !!(this.preview && this.gateNode && !this.only && this.counts().answered === this.all.length);
+  };
+
+  /* The panel says "you have finished" only when the free questions really are finished. */
+  App.prototype.showGateNode = function () {
+    var done = this.previewDone() ? 'done' : 'early';
+    Array.prototype.forEach.call(this.gateNode.querySelectorAll('[data-done][data-early]'), function (e) {
+      e.textContent = e.getAttribute('data-' + done);
+    });
+    this.gateNode.hidden = false;
+    return this.gateNode;
   };
 
   App.prototype.showGate = function () {
@@ -304,9 +323,10 @@
     }
     var last = this.index === this.list.length - 1;
     var toGate = last && this.preview && !this.only;
-    var nextLabel = toGate ? (a ? 'Continue' : 'Skip') : last ? 'See results' : (a ? 'Next question' : 'Skip');
-    var next = button('tftp-btn' + (a ? ' tftp-primary' : ''), nextLabel, function () {
-      if (toGate) { self.showGate(); } else if (last) { self.showSummary(); } else { self.go(1); }
+    var done = this.previewDone();
+    var nextLabel = toGate ? (done ? 'Your results' : (a ? 'Continue' : 'Skip')) : last ? 'See results' : (a ? 'Next question' : 'Skip');
+    var next = button('tftp-btn' + (a && !done ? ' tftp-primary' : ''), nextLabel, function () {
+      if (toGate && done) { self.showSummary(); } else if (toGate) { self.showGate(); } else if (last) { self.showSummary(); } else { self.go(1); }
     });
     next.setAttribute('data-next', '1');
     left.appendChild(next);
@@ -315,7 +335,7 @@
         delete self.answers()[q.id]; delete self.selected[q.id]; self.persist(); self.pendingFocus = '.tftp-option'; self.render();
       }));
     }
-    right.appendChild(button('tftp-link', 'Results', function () { self.showSummary(); }));
+    if (!(toGate && done)) { right.appendChild(button('tftp-link', 'Results', function () { self.showSummary(); })); }
     nav.appendChild(left); nav.appendChild(right);
     card.appendChild(nav);
     card.appendChild(el('p', 'tftp-hint', 'Choose an answer, then press Check answer. Keyboard: 1 to 4 or A to D to choose, Enter to check, and the left and right arrow keys to move between questions.'));
@@ -455,6 +475,7 @@
       delete self.selected[q.id];
       self.persist();
       self.pendingFocus = '[data-next]';
+      self.revealGate = self.previewDone();
     }).catch(function (err) {
       if (err && err.forbidden && err.code === 'tftp_subscribers_only' && self.gateNode) {
         self.view = 'gate';
@@ -471,6 +492,10 @@
       self.busy = false;
       if (self.view === 'gate') { self.render(); self.scrollIntoView(); }
       else if (self.list[self.index] === q && self.view === 'question') { self.render(); }
+      if (self.revealGate && self.gateNode && self.gateNode.scrollIntoView) {
+        self.revealGate = false;
+        self.gateNode.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
     });
   };
 
