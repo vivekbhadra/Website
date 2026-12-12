@@ -136,6 +136,22 @@
       "solution": "As separate processes, each component had private memory and the operating system's IPC mechanisms controlled every exchange. As threads, they read and write the same objects directly, which is fast but means two threads can now modify the same data at the same time. Without synchronisation such as a mutex, that leads to race conditions and corrupted data. Shared memory gives speed, not safety."
     },
     {
+      "id": "mtc-065",
+      "section": "Processes and threads",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "A server starts a new process for every incoming request, and profiling shows much of its time goes into creating them. A colleague proposes a thread per request instead. Why is creating a thread usually much cheaper?",
+      "code": "",
+      "options": [
+        "Threads are scheduled by the C++ runtime, not the OS",
+        "A thread needs no stack of its own",
+        "A thread always runs on a core of its own",
+        "No new address space or page tables must be built"
+      ],
+      "key": "D",
+      "solution": "A process is a heavyweight structure: the operating system must give it its own address space with page tables and its own set of open files and other resources. A new thread lives inside the existing process, so it shares all of these and needs little more than its own stack, registers and scheduling entry. A std::thread is an ordinary operating system thread, which the OS schedules like any other and which shares cores with everything else. The price is isolation: requests handled by threads can corrupt each other's data, so their shared state must be synchronised."
+    },
+    {
       "id": "mtc-009",
       "section": "Thread lifecycle",
       "difficulty": "Easy",
@@ -262,6 +278,54 @@
       ],
       "key": "D",
       "solution": "Detach is for self-contained background work whose completion does not affect correctness, such as optional monitoring. Here the audit records must reach disk before the process ends, and a detached thread offers no way to wait for that: if main() returns first, the process ends and the flush is cut short. Joining the thread makes shutdown wait until the flush has completed. Detaching does not speed anything up, and only join() waits."
+    },
+    {
+      "id": "mtc-066",
+      "section": "Thread lifecycle",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "Flusher is a function object that writes queued log lines every interval_ms milliseconds. Which line starts a thread that runs it with an interval of 500?",
+      "code": "struct Flusher {\n    void operator()(int interval_ms) const;\n};\n\nFlusher f;",
+      "options": [
+        "std::thread t(f, 500);",
+        "std::thread t(f(500));",
+        "std::thread t(&f, 500);",
+        "std::thread t(500, f);"
+      ],
+      "key": "A",
+      "solution": "std::thread accepts any callable, a function, a lambda or a function object such as Flusher, followed by the arguments for it; the new thread then calls its own copy of f with 500. std::thread t(f(500)); calls the function object at once on the current thread and tries to start a thread from its void result, which does not compile. A pointer to the object is not callable, and the callable must come first, followed by its arguments."
+    },
+    {
+      "id": "mtc-067",
+      "section": "Thread lifecycle",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "parse() throws std::runtime_error on a malformed record. To log such errors, the developer wraps join() in a try block. What happens when a malformed record arrives?",
+      "code": "void worker() {\n    parse(next_record());      // throws std::runtime_error\n}\n\nint main() {\n    std::thread t(worker);\n    try {\n        t.join();\n    } catch (const std::exception& e) {\n        log_error(e.what());\n    }\n}",
+      "options": [
+        "The program terminates; the handler never runs",
+        "join() rethrows it in main(), where it is logged",
+        "The worker ends quietly and main() carries on",
+        "Only the worker thread is terminated"
+      ],
+      "key": "A",
+      "solution": "An exception must not leave a thread's initial function: when one escapes worker(), std::terminate() is called and the whole program ends. join() only waits for the thread; it never passes the worker's exception on, so the try block in main() cannot catch it, and there is no way to end just the one thread like this. To report the error to main(), catch it inside the worker and hand it over with a std::promise and set_exception(), or run the task with std::async, whose future's get() rethrows it."
+    },
+    {
+      "id": "mtc-068",
+      "section": "Thread lifecycle",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "Each worker fills its own slice of results. Worker 2 (the last one started) is the fastest and finishes long before worker 0. What is the effect of joining the workers in the order they were started?",
+      "code": "std::vector<std::thread> workers;\nfor (int i = 0; i < 3; ++i)\n    workers.emplace_back(fill_slice, i);\n\nfor (auto& t : workers)\n    t.join();\n\nuse(results);",
+      "options": [
+        "Worker 2's results are lost, as nobody was waiting",
+        "Worker 2 cannot finish until worker 0 is joined",
+        "None: main continues once all three are done",
+        "Joining a thread that has finished throws"
+      ],
+      "key": "C",
+      "solution": "join() waits for one particular thread to finish, and returns at once if it has already finished. Worker 2 runs to completion whenever the scheduler lets it, independently of when anyone joins it; its writes to results stay in memory, and its join makes them visible to main(). The loop therefore ends when the slowest worker ends, which is the earliest that use(results) could safely run anyway, so the order costs nothing. What must not happen is skipping a join: destroying the vector would then destroy a joinable thread and call std::terminate()."
     },
     {
       "id": "mtc-017",
@@ -424,6 +488,22 @@
       "solution": "get() on a std::future moves the result out and releases the shared state, so afterwards f.valid() is false. Calling get() again breaks its precondition; the standard encourages implementations to throw std::future_error with the code no_state, and libstdc++ does. A future is a one-shot receiver, not a stored value you can read repeatedly. Call get() once and keep the result in a variable, or use std::shared_future (from f.share()), whose get() can be called many times."
     },
     {
+      "id": "mtc-069",
+      "section": "Promises and futures",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "The main thread hands about 16 MB of samples to a worker through a promise and never uses the vector again. Profiling shows a large copy inside set_value(). What is the right fix?",
+      "code": "std::vector<double> samples = capture();    // about 2 million values\ndata_promise.set_value(samples);",
+      "options": [
+        "In the worker, write std::move(data_future.get())",
+        "Reserve the vector's capacity before set_value()",
+        "Nothing: set_value() never copies its argument",
+        "data_promise.set_value(std::move(samples));"
+      ],
+      "key": "D",
+      "solution": "set_value(samples) receives the vector as an lvalue, so it copies all of it into the shared state. Because main() does not use samples afterwards, std::move(samples) lets set_value() move it instead, which hands over the buffer in constant time and leaves samples valid but unspecified. The copy happens when the value is stored, so nothing the worker does can undo it, and get() already moves the result out of the shared state. Reserving capacity has no effect on the copy."
+    },
+    {
       "id": "mtc-027",
       "section": "std::async",
       "difficulty": "Easy",
@@ -502,6 +582,38 @@
       ],
       "key": "D",
       "solution": "std::async catches an exception that escapes the task and stores it in the shared state, just as set_exception() would. Only get() rethrows a stored exception; wait() just blocks until the state is ready and returns normally, and the destructor discards the state without throwing. So the program continues as if the configuration loaded, which is a silent failure. Always call get() on futures whose tasks can fail, even when the result type is void."
+    },
+    {
+      "id": "mtc-070",
+      "section": "std::async",
+      "difficulty": "Easy",
+      "standard": "C++11+",
+      "prompt": "A colleague replaces a std::thread and a std::promise with one call: auto f = std::async(std::launch::async, compute_checksum, path). Which part of the old code is no longer needed?",
+      "code": "",
+      "options": [
+        "The future: async returns the checksum itself",
+        "Nothing: async still needs a promise to fill",
+        "Exception handling: async tasks cannot throw",
+        "The promise and the explicit join()"
+      ],
+      "key": "D",
+      "solution": "std::async starts the task, creates the shared state that a promise would have filled, stores the function's return value or exception in it and returns the matching std::future. The future is still needed, because get() is how the result is received. get() also rethrows any exception the task threw, so errors still need handling. With std::launch::async there is no thread to join by hand: get(), or failing that the future's destructor, waits for the task to finish."
+    },
+    {
+      "id": "mtc-071",
+      "section": "std::async",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A team guideline says: \"Always pass std::launch::async to std::async to guarantee true parallel execution.\" The same code also runs on a single-core embedded board. What does std::launch::async actually guarantee?",
+      "code": "",
+      "options": [
+        "The task runs in parallel on another core",
+        "The task runs as if on a new thread, concurrently",
+        "The task runs to completion before async() returns",
+        "The task runs only once get() is called"
+      ],
+      "key": "B",
+      "solution": "std::launch::async means the task runs asynchronously, as if on a new thread of execution, so it makes progress while the caller carries on; without it the implementation may defer the task. Whether two threads execute at the same instant depends on the hardware: on a single core they are interleaved by the scheduler, which is concurrency, not parallelism. Running inside get() is what std::launch::deferred does, and async() never waits for an asynchronous task before returning. The guideline is right to insist on std::launch::async when work must overlap; only the word parallel is wrong."
     },
     {
       "id": "mtc-032",
@@ -728,6 +840,22 @@
       "solution": "std::condition_variable::wait() takes a std::unique_lock<std::mutex>&, because it must release the mutex while the thread sleeps and lock it again before returning. std::lock_guard has no unlock() or lock() member, so it cannot be passed. Any callable that returns bool works as the predicate, and the predicate runs with the mutex held, so a plain bool guarded by m is correct. std::condition_variable::wait() does not accept a bare mutex (std::condition_variable_any does, but cv is not one). Declare std::unique_lock<std::mutex> lk(m); and the code compiles."
     },
     {
+      "id": "mtc-072",
+      "section": "std::unique_lock",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "lock_table() lets a caller make several changes to table as one critical section. Does the caller hold m while it updates table?",
+      "code": "std::mutex m;\nstd::map<std::string, int> table;   // guarded by m\n\nstd::unique_lock<std::mutex> lock_table() {\n    std::unique_lock<std::mutex> lk(m);\n    return lk;\n}\n\n// caller\nauto lk = lock_table();\ntable[\"a\"] = 1;\ntable[\"b\"] = 2;",
+      "options": [
+        "No: the local lk is destroyed at return, unlocking m",
+        "No: it does not compile, as unique_lock cannot be copied",
+        "Yes: the lock's ownership moves to the caller's lk",
+        "Yes, but m is unlocked twice at the end"
+      ],
+      "key": "C",
+      "solution": "std::unique_lock is movable, and returning a local by value moves it (or elides the move altogether), so ownership of the locked mutex passes to the caller's lk. m stays locked across the return and is released once, when the caller's lk is destroyed; the moved-from local owns nothing, so its destructor releases nothing. No copy is involved, so the code compiles. std::lock_guard is neither copyable nor movable, so it cannot hand a held lock to another owner; transferring ownership between scopes is one of the things std::unique_lock exists for."
+    },
+    {
       "id": "mtc-046",
       "section": "std::shared_mutex",
       "difficulty": "Easy",
@@ -774,6 +902,22 @@
       ],
       "key": "C",
       "solution": "std::shared_mutex helps only when most accesses are reads, because only readers can share the lock. In the job queue, the counter and the log buffer, every access modifies the data, so every thread still needs the exclusive lock and they are serialised just as with std::mutex. A shared_mutex also does more bookkeeping than a plain mutex, so in write-heavy code or with very short critical sections it can even be slower. The read-mostly price table is the case it was designed for: many requests read concurrently, and the rare update briefly takes the exclusive lock."
+    },
+    {
+      "id": "mtc-073",
+      "section": "std::shared_mutex",
+      "difficulty": "Medium",
+      "standard": "C++17+",
+      "prompt": "A configuration cache switched from std::mutex to std::shared_mutex, but under a read-heavy load its throughput did not improve at all. What is the cause?",
+      "code": "std::shared_mutex m;\nConfig cfg;\n\nConfig read_config() {\n    std::unique_lock<std::shared_mutex> lk(m);\n    return cfg;\n}\n\nvoid update_config(const Config& c) {\n    std::unique_lock<std::shared_mutex> lk(m);\n    cfg = c;\n}",
+      "options": [
+        "Readers take the exclusive lock and still queue",
+        "shared_mutex only helps with more than 16 readers",
+        "Returning cfg copies it outside the lock, racing",
+        "update_config() should take a std::shared_lock"
+      ],
+      "key": "A",
+      "solution": "std::unique_lock locks a std::shared_mutex in exclusive mode, so every reader excludes every other reader, exactly as with a plain std::mutex. The code is correct, just no faster: the return value is copied from cfg while lk is still held, so there is no data race. Readers should take std::shared_lock<std::shared_mutex>, which lets any number of them hold the mutex together, while update_config() keeps the exclusive lock; giving the writer a shared lock would make its write a data race."
     },
     {
       "id": "mtc-049",
@@ -870,6 +1014,38 @@
       ],
       "key": "B",
       "solution": "What matters is that ready is changed while m is held. The waiter checks the predicate under the same mutex, so either it sees ready true and does not sleep, or it is already waiting when notify_one() is called; there is no gap in which the notification can be missed. Once woken, it relocks m and reads the true value. Notifying after unlocking is common and can be slightly more efficient, because the woken thread need not immediately block on a mutex that the notifier still holds. The bool is not what makes this safe: unsynchronised writes to a plain bool are a data race."
+    },
+    {
+      "id": "mtc-074",
+      "section": "Condition variables",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "The service has a single consumer, cv is used only for this flag, and the producer always sets ready while holding m before it calls notify_one(). Yet in rare runs the consumer calls process() while ready is still false. What explains this?",
+      "code": "std::unique_lock<std::mutex> lk(m);\nif (!ready) {\n    cv.wait(lk);\n}\nprocess(job);     // assumes ready is true",
+      "options": [
+        "notify_one() can wake the consumer before ready is set",
+        "wait() can return without relocking the mutex",
+        "A spurious wake-up ends wait() with ready false",
+        "The if statement runs without holding the mutex"
+      ],
+      "key": "C",
+      "solution": "wait() may return even though no thread has notified the condition variable; the standard allows these spurious wake-ups, so a return from wait() says nothing about ready. With if, the consumer checks the condition once and then trusts the wake-up. The producer's notify comes after ready is set, wait() always relocks the mutex before returning, and the if runs with lk held, so none of those is the problem. Recheck the condition after every wake-up, with while (!ready) cv.wait(lk); or more simply cv.wait(lk, [] { return ready; });, which runs exactly that loop."
+    },
+    {
+      "id": "mtc-075",
+      "section": "Condition variables",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "Three consumers wait for one batch to be ready. The producer sets ready under the lock and calls notify_all(). Roughly how long until all three have finished processing?",
+      "code": "void consumer() {\n    std::unique_lock<std::mutex> lk(m);\n    cv.wait(lk, [] { return ready; });\n    process_batch();      // about 100 ms, with lk still held\n}",
+      "options": [
+        "About 100 ms: notify_all() starts all three at once",
+        "About 300 ms: each holds m while it works",
+        "Only one finishes; the others need another notify",
+        "It deadlocks, because all three need m at once"
+      ],
+      "key": "B",
+      "solution": "notify_all() wakes every waiter, but wait() must relock the mutex before it returns, so the consumers leave wait() one at a time, and each keeps m for its 100 ms of work. Their work therefore runs one after another, about 300 ms in all. No second notification is needed: each woken thread finds the predicate true as soon as it gets the mutex, and the mutex passes on as each lock is released, so nothing deadlocks. To let the work overlap, copy what is needed and call lk.unlock() before process_batch()."
     },
     {
       "id": "mtc-055",
@@ -1030,6 +1206,22 @@
       ],
       "key": "D",
       "solution": "Each call is safe on its own, but the lock is released when empty() returns, so the check and the action are two separate critical sections. Both consumers can see one item, both pass the check, and the second pop() then runs on an empty queue. Locking the mutex again after it has been released is fine, and no caching is involved. The fix is an interface that checks and removes in one locked operation, such as try_pop() returning std::optional<T> or a blocking wait_and_pop(). This is why a thread-safe queue does not offer separate empty() and pop() for consumers to combine."
+    },
+    {
+      "id": "mtc-076",
+      "section": "AI-assisted coding",
+      "difficulty": "Medium",
+      "standard": "C++11+",
+      "prompt": "A first prompt to an AI coding assistant, \"Implement a basic thread-safe queue in C++ using std::mutex\", produced a queue that only handles the happy path: it shuts down with a sentinel value and was tested with one consumer. Which next step is most likely to lead to a production-ready queue?",
+      "code": "",
+      "options": [
+        "Regenerate until a demo runs cleanly several times",
+        "State shutdown and multi-consumer needs, then review",
+        "Ask for more comments, so the code is easier to trust",
+        "Ask it to replace the mutex with std::atomic"
+      ],
+      "key": "B",
+      "solution": "An assistant fills unstated requirements with the simplest assumptions, so a request for a basic queue gets a basic one: a sentinel for shutdown, a wait that ignores closing, and a demo of the normal flow only. Naming the requirements, such as an explicit close(), several consumers, a return value that signals closed-and-empty (for example std::optional in C++17) and size() and empty() that take the lock, gives a far better first draft. That draft still needs the same careful review, because a demo that runs cleanly says nothing about shutdown paths or races, and neither comments nor atomics make concurrent code correct. The assistant provides a starting point; the reasoning about correctness stays with the developer."
     }
   ]
 }
