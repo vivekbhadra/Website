@@ -335,3 +335,18 @@
 .tftp .tftp-preview-note .tftp-btn.tftp-preview-cta { padding: 6px 14px; font-size: 0.85rem; }
 .tftp .tftp-gate-view .tftp-gate { margin: 0 auto 16px; }
 .tftp .tftp-gate-view .tftp-nav { justify-content: center; }
+
+/* Jetpack Subscribe form inside the gate. The theme and site styles force the
+   email field's padding to 0 (with !important, on #subscribe-field) and its
+   height to auto, which collapses it next to the button. Size both to match. */
+.tftp .tftp-gate-form #subscribe-field,
+.tftp .tftp-gate-form .wp-block-jetpack-subscriptions input[type="email"] { height: 50px !important; min-height: 50px !important; margin: 0 !important; padding: 0 16px !important; line-height: 48px !important; font-size: 16px !important; color: var(--tftp-ink); background: #fff !important; border: 1px solid #C5CDD8 !important; box-shadow: none !important; }
+.tftp .tftp-gate-form #subscribe-field:focus { border-color: #2050F5 !important; outline: 2px solid rgba(32, 80, 245, 0.25); outline-offset: 0; }
+.tftp .tftp-gate-form .wp-block-jetpack-subscriptions button[type="submit"] { height: 50px !important; min-height: 50px !important; padding: 0 22px !important; line-height: 48px !important; font-size: 16px !important; text-transform: none !important; letter-spacing: normal !important; white-space: nowrap; }
+.tftp .tftp-gate-form .wp-block-jetpack-subscriptions__form-elements { align-items: stretch; }
+@media (max-width: 480px) {
+  .tftp .tftp-gate-form .wp-block-jetpack-subscriptions__form-elements { display: flex !important; flex-direction: column !important; gap: 8px; }
+  .tftp .tftp-gate-form #subscribe-email,
+  .tftp .tftp-gate-form #subscribe-submit { width: 100% !important; margin: 0 !important; }
+  .tftp .tftp-gate-form .wp-block-jetpack-subscriptions button[type="submit"] { width: 100% !important; margin: 0 !important; }
+}
