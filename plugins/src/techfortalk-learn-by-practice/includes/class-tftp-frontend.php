@@ -137,8 +137,8 @@ final class TFTP_Frontend {
 <div class="tftp-gate" data-tftp-gate hidden>
   <p class="tftp-gate-badge">Free for subscribers</p>
   <?php
-        $done_title = sprintf('You have finished your %d free questions', $free);
-        $done_text = sprintf('To continue with the other %d, please subscribe. It is free, every question comes with an explanation, and you can unsubscribe at any time.', $more);
+        $done_title = 'You have finished your free practice quota';
+        $done_text = sprintf('To continue with the other %d questions, please subscribe. It is free, and you can unsubscribe at any time.', $more);
         $early_title = sprintf('Subscribe for free to unlock all %d questions', $total);
         $early_text = sprintf('Subscribers get all %d questions, each with an explanation after the answer. It is free, and you can unsubscribe at any time.', $total);
   ?>

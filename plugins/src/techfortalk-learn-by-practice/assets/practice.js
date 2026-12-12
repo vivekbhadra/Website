@@ -344,10 +344,9 @@
     }
     var last = this.index === this.list.length - 1;
     var toGate = last && this.preview && !this.only;
-    var done = this.previewDone();
-    var nextLabel = toGate ? (done ? 'Your results' : (a ? 'Continue' : 'Skip')) : last ? 'See results' : (a ? 'Next question' : 'Skip');
-    var next = button('tftp-btn' + (a && !done ? ' tftp-primary' : ''), nextLabel, function () {
-      if (toGate && done) { self.showSummary(); } else if (toGate) { self.showGate(); } else if (last) { self.showSummary(); } else { self.go(1); }
+    var nextLabel = toGate ? (a ? 'Next question' : 'Skip') : last ? 'See results' : (a ? 'Next question' : 'Skip');
+    var next = button('tftp-btn' + (a ? ' tftp-primary' : ''), nextLabel, function () {
+      if (toGate) { self.showGate(); } else if (last) { self.showSummary(); } else { self.go(1); }
     });
     next.setAttribute('data-next', '1');
     left.appendChild(next);
@@ -356,7 +355,7 @@
         delete self.answers()[q.id]; delete self.selected[q.id]; self.persist(); self.pendingFocus = '.tftp-option'; self.render();
       }));
     }
-    if (!(toGate && done)) { right.appendChild(button('tftp-link', 'Results', function () { self.showSummary(); })); }
+    right.appendChild(button('tftp-link', 'Results', function () { self.showSummary(); }));
     nav.appendChild(left); nav.appendChild(right);
     card.appendChild(nav);
     card.appendChild(el('p', 'tftp-hint', 'Choose an answer, then press Check answer. Keyboard: 1 to 4 or A to D to choose, Enter to check, and the left and right arrow keys to move between questions.'));
