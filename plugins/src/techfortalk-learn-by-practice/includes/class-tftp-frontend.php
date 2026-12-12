@@ -196,7 +196,6 @@ final class TFTP_Frontend {
   <?php foreach ($topics as $t) : ?>
   <div class="tftp-card">
     <?php if ($t['source'] !== '') : ?><span class="tftp-card-source"><?php echo esc_html($t['source']); ?></span><?php endif; ?>
-    <?php if (TFTP_Access::is_gated($t)) : ?><span class="tftp-card-free">Free for subscribers</span><?php endif; ?>
     <h3 class="tftp-card-title"><?php echo esc_html($t['title']); ?></h3>
     <?php if ($t['description'] !== '') : ?><p class="tftp-card-desc"><?php echo esc_html($t['description']); ?></p><?php endif; ?>
     <p class="tftp-card-meta">
