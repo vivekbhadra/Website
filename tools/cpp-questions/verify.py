@@ -17,6 +17,7 @@ Test modes (tuple: (mode, source, expected[, "-std=c++NN"])):
   asan20     as asan, forced to -std=c++20
   ub         UBSan must report a runtime error
   tsan       ThreadSanitizer must report a data race
+  tsanok     ThreadSanitizer must report no warning at all
   debugfail  libstdc++ debug mode (-D_GLIBCXX_DEBUG) must abort
   assertfail libstdc++ assertions (-D_GLIBCXX_ASSERTIONS) must abort
   abort      must terminate (std::terminate), handler output must not appear
@@ -61,7 +62,7 @@ def run(mode, src, exp, std):
     if mode in ('asan', 'asan20', 'asanret'): base[3:3] = ['-fsanitize=address', '-g', '-O0']
     if mode == 'asanret': env = dict(os.environ, ASAN_OPTIONS='detect_stack_use_after_return=1')
     if mode == 'ub': base[3:3] = ['-fsanitize=undefined', '-g', '-O0']
-    if mode == 'tsan': base[3:3] = ['-fsanitize=thread', '-g', '-O1']
+    if mode in ('tsan', 'tsanok'): base[3:3] = ['-fsanitize=thread', '-g', '-O1']
     if mode == 'debugfail': base.insert(2, '-D_GLIBCXX_DEBUG')
     if mode == 'assertfail': base.insert(2, '-D_GLIBCXX_ASSERTIONS')
     if mode == 'outndebug': base.insert(2, '-DNDEBUG')
@@ -73,11 +74,12 @@ def run(mode, src, exp, std):
         p = sh(['valgrind', '--tool=memcheck', '--error-exitcode=99', exe])
         if mode == 'valgrind': return exp in p.stderr and p.returncode == 99, p.stderr[-400:]
         return 'ERROR SUMMARY: 0 errors' in p.stderr and p.returncode == 0, p.stderr[-400:]
-    p = sh((['setarch', '-R'] if mode == 'tsan' else []) + [exe], env=env)
+    p = sh((['setarch', '-R'] if mode in ('tsan', 'tsanok') else []) + [exe], env=env)
     if mode in ('out', 'outndebug'): return p.stdout == exp and p.returncode == 0, repr(p.stdout) + p.stderr[:200]
     if mode in ('asan', 'asan20', 'asanret'): return exp in p.stderr, p.stderr[:300]
     if mode == 'ub': return 'runtime error' in p.stderr, p.stderr[:200]
     if mode == 'tsan': return 'data race' in p.stderr, p.stderr[:200]
+    if mode == 'tsanok': return p.returncode == 0 and 'ThreadSanitizer' not in p.stderr, p.stderr[:200]
     if mode in ('debugfail', 'assertfail'): return p.returncode != 0 and ('Error' in p.stderr or 'Assertion' in p.stderr), p.stderr[:200]
     if mode == 'abort': return p.returncode != 0 and 'caught' not in p.stdout and 'terminate' in p.stderr, p.stderr[:200]
     if mode == 'segv': return p.returncode == -11, str(p.returncode)

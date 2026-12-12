@@ -1,0 +1,8 @@
+{
+  "slug": "multithreading-and-concurrency-basics",
+  "title": "Multithreading and Concurrency Basics",
+  "source": "",
+  "description": "Practise concurrency and parallelism, processes and threads, joining and detaching, promises and futures, std::async, data races, mutexes and locks, condition variables and atomics, including reviewing AI-generated concurrent code.",
+  "id_prefix": "mtc",
+  "sections": ["Concurrency and parallelism", "Processes and threads", "Thread lifecycle", "RAII thread management", "Promises and futures", "std::async", "Data races", "Mutexes and lock_guard", "std::unique_lock", "std::shared_mutex", "Condition variables", "Atomic operations", "AI-assisted coding"]
+}
