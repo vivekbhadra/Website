@@ -146,9 +146,34 @@ final class TFTP_Frontend {
   <p class="tftp-gate-text" data-done="<?php echo esc_attr($done_text); ?>" data-early="<?php echo esc_attr($early_text); ?>"><?php echo esc_html($done_text); ?></p>
   <?php if ($form !== '') : ?>
   <div class="tftp-gate-form"><?php echo $form; // phpcs:ignore WordPress.Security.EscapeOutput -- rendered by Jetpack's own blocks ?></div>
+  <?php echo self::gate_fallback($form); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts ?>
   <?php else : ?>
   <p class="tftp-gate-text"><strong>Subscriptions are not available right now. Please try again later.</strong></p>
   <?php endif; ?>
+</div>
+<?php
+        return ob_get_clean();
+    }
+
+    /**
+     * Plain links shown instead of Jetpack's form when the browser does not
+     * display that form (for example when a content blocker hides it). They
+     * use the same WordPress.com addresses as Jetpack's own form and login link.
+     */
+    private static function gate_fallback($form) {
+        if (!preg_match('/data-blog="([0-9]+)"/', $form, $blog)) { return ''; }
+        $subscribe = add_query_arg([
+            'blog' => $blog[1], 'plan' => 'newsletter', 'source' => 'jetpack_subscribe',
+            'post_access_level' => 'everybody', 'display' => 'alternate',
+        ], 'https://subscribe.wordpress.com/memberships/');
+        $login = '';
+        if (preg_match('/wp-block-jetpack-subscriber-login[^>]*>\s*<a[^>]*href="([^"]+)"/', $form, $m)) {
+            $login = html_entity_decode($m[1], ENT_QUOTES);
+        }
+        ob_start(); ?>
+<div class="tftp-gate-fallback" data-tftp-gate-fallback hidden>
+  <a class="tftp-btn tftp-primary tftp-gate-cta" href="<?php echo esc_url($subscribe); ?>" target="_blank" rel="noopener">Subscribe for free<span class="screen-reader-text"> (opens in a new tab)</span></a>
+  <?php if ($login !== '') : ?><p class="tftp-gate-login"><a class="tftp-gate-login-link" href="<?php echo esc_url($login); ?>">Already a subscriber? Log in</a></p><?php endif; ?>
 </div>
 <?php
         return ob_get_clean();

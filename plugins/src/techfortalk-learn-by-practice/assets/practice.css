@@ -352,3 +352,10 @@
 }
 .tftp .tftp-gate-inline { margin-top: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
 .tftp .tftp-gate-inline .tftp-gate { max-width: none; margin: 0; }
+
+/* Fallback links when Jetpack's form is not displayed */
+.tftp [data-tftp-gate-fallback][hidden] { display: none !important; }
+.tftp .tftp-gate-fallback { margin-top: 4px; text-align: center; }
+.tftp .tftp-gate-fallback .tftp-gate-cta { display: inline-flex; align-items: center; justify-content: center; min-width: 220px; padding: 12px 22px; font-size: 1rem; text-decoration: none; }
+.tftp .tftp-gate-fallback .tftp-gate-login { margin: 12px 0 0; font-size: 0.88rem; }
+.tftp .tftp-gate-fallback .tftp-gate-login-link { color: #0F7B4B; text-decoration: underline; }

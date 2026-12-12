@@ -141,6 +141,12 @@
         this.body.appendChild(inline);
       }
     }
+    if (this.gateNode && !this.gateNode.hidden) {
+      var app = this;
+      this.checkGateForm();
+      // Check again after the page's own scripts and styles have settled.
+      window.setTimeout(function () { app.checkGateForm(); }, 800);
+    }
     if (focusSel) {
       var f = this.body.querySelector(focusSel);
       if (f) { f.focus({ preventScroll: true }); }
@@ -246,6 +252,21 @@
     });
     this.gateNode.hidden = false;
     return this.gateNode;
+  };
+
+  /* If the browser does not display Jetpack's form (a content blocker, a script
+     error), show the plain subscribe and login links instead, so the panel is
+     never left without a way to subscribe. Runs once the panel is on screen. */
+  App.prototype.checkGateForm = function () {
+    var g = this.gateNode, fb = g && g.querySelector('[data-tftp-gate-fallback]');
+    if (!fb || g.hidden || !g.isConnected) { return; }
+    var form = g.querySelector('.tftp-gate-form form'), input = form && form.querySelector('input[type="email"]');
+    var shown = function (e) {
+      if (!e || !e.getClientRects().length) { return false; }
+      var c = window.getComputedStyle(e);
+      return c.display !== 'none' && c.visibility !== 'hidden' && parseFloat(c.opacity || '1') > 0.1 && e.offsetHeight > 10;
+    };
+    fb.hidden = shown(form) && shown(input);
   };
 
   App.prototype.showGate = function () {
