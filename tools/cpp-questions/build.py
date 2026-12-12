@@ -8,14 +8,18 @@ Example: python3 -I build.py batches/0181-0240 181 ../../plugins/questions/cpp-q
 Checks: exactly 4 distinct options, plain ASCII only, PHP field limits, no ID
 clash with existing banks, key letters balanced, each day of 5 mixed in topic
 and difficulty, and a warning when the correct option is often the longest.
+Practice topics also must not mention a chapter, the book, a figure or an
+example number, and their source must be empty.
 Also writes <out>.blind.json (no keys or solutions) for blind review.
 """
-import json, random, collections, glob, os, sys, zipfile
+import json, random, collections, glob, os, re, sys, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from loader import load
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 LIMITS = dict(id=80, category=80, difficulty=30, standard=40, prompt=4000, code=12000, solution=6000)
+# Practice topics must not refer to the book they come from (see CLAUDE.md).
+BOOK_REF = re.compile(r'\bchapters?\b|\b(?:this|the|my|our) book\b|\bfigures?\s+\d|\bexamples?\s+\d+\.\d+', re.I)
 
 def existing():
     qs = []
@@ -61,6 +65,9 @@ def practice_records(batch):
     rng = random.Random(meta['slug'] if not start else f"{meta['slug']}#{start}")
     keys = list('ABCD') * (n // 4); rng.shuffle(keys)
     errors = []
+    if meta.get('source', '') != '': errors.append('topic.json: "source" must be empty')
+    for f in ('title', 'description'):
+        if BOOK_REF.search(meta.get(f, '')): errors.append(f'topic.json: {f} refers to the book: {BOOK_REF.search(meta[f]).group(0)!r}')
     for i, (x, k) in enumerate(zip(order, keys)):
         if x['difficulty'] not in ('Easy', 'Medium', 'Hard'): errors.append(f"{x['prompt'][:40]}: bad difficulty")
         opts = [o.strip() for o in x['wrong']]; opts.insert('ABCD'.index(k), x['correct'].strip())
@@ -68,6 +75,10 @@ def practice_records(batch):
              'standard': x['standard'], 'prompt': x['prompt'].strip(), 'code': x['code'].strip(),
              'options': opts, 'key': k, 'solution': x['solution'].strip()}
         check_text(r, errors, dict(id=40, section=80, standard=40, prompt=4000, code=12000, solution=6000))
+        for f in ('prompt', 'code', 'options', 'solution'):
+            for v in (r[f] if isinstance(r[f], list) else [r[f]]):
+                m = BOOK_REF.search(v)
+                if m: errors.append(f"{r['id']}: {f} refers to the book: {m.group(0)!r}")
         new_only.append(r)
     if errors: sys.exit('\n'.join(errors))
     # Display order: by section; within a section, earlier batches first.

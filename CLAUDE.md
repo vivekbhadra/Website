@@ -141,7 +141,22 @@ served by the `techfortalk-learn-by-practice` plugin (source in
 - Build with
   `python3 -I tools/cpp-questions/build.py --practice <batch_dir> plugins/practice/<slug>.json`
   (needs a multiple of 4 questions), then run the same verify and blind
-  review steps. Delete the `.blind.json` afterwards.
+  review steps. Delete the `.blind.json` afterwards. The build rejects any
+  mention of a chapter, the book, a figure or an example number, and a
+  non-empty `source`.
+- Coverage: before writing, list every concept the chapter teaches in
+  `<batch_dir>/coverage.md`, grouped by section, and after writing map each
+  concept to the question(s) that test it. Every concept needs at least one
+  question, and no two questions in a topic may test the same point; check
+  this against earlier batches of the topic too.
+- Threads and timing: run verify with `--repeat 5` (for example
+  `python3 -I tools/cpp-questions/verify.py --repeat 5 <batch_dir>`); a test
+  that fails even once must be made deterministic, never retried away.
+  Tests must never be able to hang (no deadlock or lost wake-up demos).
+- Validate with the plugin's own importer:
+  `tools/cpp-questions/validate-practice.sh plugins/practice/<slug>.json`
+  (needs Docker). It must print OK: no import errors, no ID or content
+  clash with other topics, and every committed question byte-identical.
 - Adding questions to a published topic: never edit the published batch,
   because that renumbers IDs and reshuffles keys. Create a new batch folder
   whose `topic.json` is `{"extends": "../<earlier batch>"}` and build it; the

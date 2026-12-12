@@ -1,4 +1,7 @@
-"""Compile and run every test in a batch. Usage: python3 -I verify.py <batch_dir>
+"""Compile and run every test in a batch. Usage: python3 -I verify.py [--repeat N] <batch_dir>
+
+--repeat N runs every test N times and passes it only if all N runs pass; use it
+(for example --repeat 5) for batches with threads, where a test can be timing-sensitive.
 
 Test modes (tuple: (mode, source, expected[, "-std=c++NN"])):
   out        run; stdout must equal expected and exit code 0
@@ -86,17 +89,23 @@ def run(mode, src, exp, std):
     return False, 'unknown mode ' + mode
 
 def main():
-    Q = load(sys.argv[1]); ok = True; untested = 0
+    args = sys.argv[1:]; repeat = 1
+    if args[0] == '--repeat': repeat = int(args[1]); args = args[2:]
+    Q = load(args[0]); ok = True; untested = 0
     for i, x in enumerate(Q):
         t = x['test']; tag = f"{i:02d} {x['category']}: {x['prompt'][:55]}"
         if t is None:
             untested += 1; print(tag, '| NO TEST (must be justified from the standard/docs)'); continue
         for tt in (t if isinstance(t, list) else [t]):
             m, s, e = tt[:3]; std = tt[3] if len(tt) > 3 else x['standard']
-            try: good, info = run(m, s, e, std)
-            except subprocess.TimeoutExpired: good, info = False, 'timeout'
+            for attempt in range(repeat):
+                try: good, info = run(m, s, e, std)
+                except subprocess.TimeoutExpired: good, info = False, 'timeout'
+                if not good:
+                    if repeat > 1: info = f'(failed on run {attempt + 1} of {repeat}) ' + info
+                    break
             print(tag, '|', m, 'PASS' if good else 'FAIL', '' if good else info); ok &= good
-    print(f"{len(Q)} questions, {untested} without tests")
+    print(f"{len(Q)} questions, {untested} without tests" + (f", every test run {repeat} times" if repeat > 1 else ''))
     print('ALL PASS' if ok else 'FAILURES'); sys.exit(0 if ok else 1)
 
 main()
