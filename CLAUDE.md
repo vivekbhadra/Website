@@ -159,6 +159,12 @@ quota box with the Jetpack form) is confirmed working as of v1.2.5.
 - Make incremental, minimal changes: only what the request needs. No
   refactors, renames, restyling or "improvements" that were not asked for.
   If something else looks wrong, report it and ask before touching it.
+- Change only the exact thing requested, nothing else: no reformatting,
+  no wording tweaks elsewhere, no extra files. The version bump needed for a
+  release is the only addition.
+- Before handing over, prove it: show the diff against the last commit and,
+  for a plugin zip, a file-by-file comparison with the previous zip. Both
+  must contain only the requested change and the version bump.
 - Before changing plugin code, state what will change and what must stay the
   same. Keep published question IDs, answer keys and texts byte-identical.
 - After any change, re-run the existing tests (the local WordPress test site
