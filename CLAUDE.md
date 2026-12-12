@@ -149,3 +149,20 @@ served by the `techfortalk-learn-by-practice` plugin (source in
   them. Check this against the committed topic file before uploading.
 - Upload on the plugin's "Learn by Practice" admin page. Use "Add and update"
   to correct existing questions and "Add new only" for extra questions.
+
+## Stability (applies to every change)
+
+What is live and working must not break. The Learn by Practice free preview
+and subscribe gate (5 free Easy questions, then "Next question" opens the
+quota box with the Jetpack form) is confirmed working as of v1.2.5.
+
+- Make incremental, minimal changes: only what the request needs. No
+  refactors, renames, restyling or "improvements" that were not asked for.
+  If something else looks wrong, report it and ask before touching it.
+- Before changing plugin code, state what will change and what must stay the
+  same. Keep published question IDs, answer keys and texts byte-identical.
+- After any change, re-run the existing tests (the local WordPress test site
+  and the browser checks) and confirm the working behaviour still holds
+  before handing over. Say plainly what was tested and what was not.
+- Bump the plugin version for every release and keep earlier zips, so the
+  user can roll back to the last working version.
